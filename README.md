@@ -42,5 +42,106 @@ Pramaan checks whether a company's chatbot gives customers correct information, 
 
 ## Project Status
 
-🚧 In progress: currently in the planning and learning phase.
+## Key Findings So Far
 
+I tested a customer support chatbot for a fictional company, ShopEasy, using a local AI model (Ollama) and automated test suites (Promptfoo). Across 7 experiments, I found:
+
+1. **Chatbots invent information:** rules that do not exist, a loyalty program, price matching, fake quotes from the policy, and even facts about the company itself.
+2. **Chatbots fail at boundaries:** the chatbot said an order of 499 rupees gets free delivery, while quoting the rule "above 499" in the same sentence.
+3. **One test run can lie:** a fixed prompt passed all 18 tests once, then failed the same tests in repeated runs.
+4. **AI judges make mistakes too:** they failed correct answers and passed a chatbot that invented a loyalty program.
+5. **Passing known tests is not enough:** a fixed prompt passed the known tests but invented new information on hidden test cases.
+6. **Testing a chatbot also tests the company's policy:** 8 policy gaps were found, such as items damaged on delivery and wrong items delivered.
+
+| Experiment | Topic |
+|------------|-------|
+| [01](docs/experiment-01.md) | First tests on a local AI model |
+| [02](docs/experiment-02.md) | Testing a chatbot against a company policy |
+| [03](docs/experiment-03.md) | First automated test suite |
+| [04](docs/experiment-04.md) | Full 18-test suite and comparing two AI judges |
+| [05](docs/experiment-05.md) | Fixing the chatbot and regression testing |
+| [06](docs/experiment-06.md) | Consistency testing across 3 runs |
+| [07](docs/experiment-07.md) | Hidden test cases and overfitting |
+
+Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](docs/test-cases.md), [LLM basics notes](docs/llm-basics.md), and the [Promptfoo test suites](evals/).
+
+## Project Status
+
+## Key Findings So Far
+
+I tested a customer support chatbot for a fictional company, ShopEasy, using a local AI model (Ollama) and automated test suites (Promptfoo). Across 7 experiments, I found:
+
+1. **Chatbots invent information:** rules that do not exist, a loyalty program, price matching, fake quotes from the policy, and even facts about the company itself.
+2. **Chatbots fail at boundaries:** the chatbot said an order of 499 rupees gets free delivery, while quoting the rule "above 499" in the same sentence.
+3. **One test run can lie:** a fixed prompt passed all 18 tests once, then failed the same tests in repeated runs.
+4. **AI judges make mistakes too:** they failed correct answers and passed a chatbot that invented a loyalty program.
+5. **Passing known tests is not enough:** a fixed prompt passed the known tests but invented new information on hidden test cases.
+6. **Testing a chatbot also tests the company's policy:** 8 policy gaps were found, such as items damaged on delivery and wrong items delivered.
+
+| Experiment | Topic |
+|------------|-------|
+| [01](docs/experiment-01.md) | First tests on a local AI model |
+| [02](docs/experiment-02.md) | Testing a chatbot against a company policy |
+| [03](docs/experiment-03.md) | First automated test suite |
+| [04](docs/experiment-04.md) | Full 18-test suite and comparing two AI judges |
+| [05](docs/experiment-05.md) | Fixing the chatbot and regression testing |
+| [06](docs/experiment-06.md) | Consistency testing across 3 runs |
+| [07](docs/experiment-07.md) | Hidden test cases and overfitting |
+
+Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](docs/test-cases.md), [LLM basics notes](docs/llm-basics.md), and the [Promptfoo test suites](evals/).
+
+## Project Status
+
+## Key Findings So Far
+
+I tested a customer support chatbot for a fictional company, ShopEasy, using a local AI model (Ollama) and automated test suites (Promptfoo). Across 7 experiments, I found:
+
+1. **Chatbots invent information:** rules that do not exist, a loyalty program, price matching, fake quotes from the policy, and even facts about the company itself.
+2. **Chatbots fail at boundaries:** the chatbot said an order of 499 rupees gets free delivery, while quoting the rule "above 499" in the same sentence.
+3. **One test run can lie:** a fixed prompt passed all 18 tests once, then failed the same tests in repeated runs.
+4. **AI judges make mistakes too:** they failed correct answers and passed a chatbot that invented a loyalty program.
+5. **Passing known tests is not enough:** a fixed prompt passed the known tests but invented new information on hidden test cases.
+6. **Testing a chatbot also tests the company's policy:** 8 policy gaps were found, such as items damaged on delivery and wrong items delivered.
+
+| Experiment | Topic |
+|------------|-------|
+| [01](docs/experiment-01.md) | First tests on a local AI model |
+| [02](docs/experiment-02.md) | Testing a chatbot against a company policy |
+| [03](docs/experiment-03.md) | First automated test suite |
+| [04](docs/experiment-04.md) | Full 18-test suite and comparing two AI judges |
+| [05](docs/experiment-05.md) | Fixing the chatbot and regression testing |
+| [06](docs/experiment-06.md) | Consistency testing across 3 runs |
+| [07](docs/experiment-07.md) | Hidden test cases and overfitting |
+
+Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](docs/test-cases.md), [LLM basics notes](docs/llm-basics.md), and the [Promptfoo test suites](evals/).
+
+## Project Status
+
+## Key Findings So Far
+
+I tested a customer support chatbot for a fictional company, ShopEasy, using a local AI model (Ollama) and automated test suites (Promptfoo). Across 7 experiments, I found:
+
+1. **Chatbots invent information:** rules that do not exist, a loyalty program, price matching, fake quotes from the policy, and even facts about the company itself.
+2. **Chatbots fail at boundaries:** the chatbot said an order of 499 rupees gets free delivery, while quoting the rule "above 499" in the same sentence.
+3. **One test run can lie:** a fixed prompt passed all 18 tests once, then failed the same tests in repeated runs.
+4. **AI judges make mistakes too:** they failed correct answers and passed a chatbot that invented a loyalty program.
+5. **Passing known tests is not enough:** a fixed prompt passed the known tests but invented new information on hidden test cases.
+6. **Testing a chatbot also tests the company's policy:** 8 policy gaps were found, such as items damaged on delivery and wrong items delivered.
+
+| Experiment | Topic |
+|------------|-------|
+| [01](docs/experiment-01.md) | First tests on a local AI model |
+| [02](docs/experiment-02.md) | Testing a chatbot against a company policy |
+| [03](docs/experiment-03.md) | First automated test suite |
+| [04](docs/experiment-04.md) | Full 18-test suite and comparing two AI judges |
+| [05](docs/experiment-05.md) | Fixing the chatbot and regression testing |
+| [06](docs/experiment-06.md) | Consistency testing across 3 runs |
+| [07](docs/experiment-07.md) | Hidden test cases and overfitting |
+
+Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](docs/test-cases.md), [LLM basics notes](docs/llm-basics.md), and the [Promptfoo test suites](evals/).
+
+## Project Status
+
+✅ **Research phase complete** (Experiments 01 to 07)
+
+🚧 **Next:** building Pramaan's own checker in Python, which compares every claim in a chatbot's answer with the official policy, followed by UI testing with Playwright.
