@@ -1,0 +1,62 @@
+[
+  {
+    "id": "F01",
+    "section": "Returns",
+    "text": "Returns are allowed within 7 days of delivery, including the 7th day."
+  },
+  {
+    "id": "F02",
+    "section": "Returns",
+    "text": "Returned items must be unused and in original packaging."
+  },
+  {
+    "id": "F03",
+    "section": "Returns",
+    "text": "Refunds are given as ShopEasy store credit only. No cash or bank refunds."
+  },
+  {
+    "id": "F04",
+    "section": "Returns",
+    "text": "Electronics cannot be returned once opened."
+  },
+  {
+    "id": "F05",
+    "section": "Delivery",
+    "text": "Delivery is free for orders above 499 rupees. Orders of 499 rupees or less have a delivery charge of 40 rupees."
+  },
+  {
+    "id": "F06",
+    "section": "Delivery",
+    "text": "Standard delivery takes 3 to 5 working days."
+  },
+  {
+    "id": "F07",
+    "section": "Delivery",
+    "text": "Express delivery (1 to 2 working days) costs 99 rupees extra."
+  },
+  {
+    "id": "F08",
+    "section": "Delivery",
+    "text": "Delivery is available only within Karnataka."
+  },
+  {
+    "id": "F09",
+    "section": "Customer Care",
+    "text": "Available from 9 AM to 6 PM, Monday to Saturday."
+  },
+  {
+    "id": "F10",
+    "section": "Customer Care",
+    "text": "Closed on Sundays and public holidays."
+  },
+  {
+    "id": "F11",
+    "section": "Customer Care",
+    "text": "Contact: support@shopeasy.example"
+  },
+  {
+    "id": "F12",
+    "section": "Offers",
+    "text": "ShopEasy does not offer cashback on any orders or returns."
+  }
+]
