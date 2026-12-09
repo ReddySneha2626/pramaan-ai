@@ -21,7 +21,8 @@ from datetime import datetime
 from pathlib import Path
 
 from quote_verifier import find_quotes, check_quote, load_policy
-from rule_twins import build_test_cases, ask_chatbot, read_verdict, is_contradiction
+from rule_twins import build_test_cases, ask_chatbot, is_contradiction
+from verdict_reader import get_verdict
 
 REPORTS_FOLDER = Path(__file__).parent.parent / "reports"
 
@@ -36,7 +37,7 @@ def get_runs():
 def check_one_answer(case, answer, policy):
     """Return the result of one answer: PASS, FAIL, CONTRADICTION, or UNCLEAR,
     plus any fake quotes found in it."""
-    verdict = read_verdict(answer)
+    verdict, how = get_verdict(case["question"], answer)
     if verdict == "unclear":
         result = "UNCLEAR"
     elif verdict == case["correct"]:
@@ -49,7 +50,7 @@ def check_one_answer(case, answer, policy):
     fake_quotes = [q for q in find_quotes(answer) if check_quote(q, policy)[0] == "FAKE QUOTE"]
     if fake_quotes:
         result = "FAKE QUOTE"
-    return verdict, result, fake_quotes
+    return verdict, result, fake_quotes, how
 
 
 def stability(results):
@@ -79,7 +80,7 @@ def main():
         results = []
         for run_number in range(1, runs + 1):
             answer = ask_chatbot(case["question"])
-            verdict, result, fake_quotes = check_one_answer(case, answer, policy)
+            verdict, result, fake_quotes, how = check_one_answer(case, answer, policy)
             results.append(result)
 
             if case["correct"] == "no":

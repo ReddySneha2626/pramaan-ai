@@ -107,18 +107,75 @@ def build_test_cases():
 # 3. Reading the chatbot's answer
 # ---------------------------------------------------------------------
 
+# How Pramaan reads a conclusion sentence:
+# 1. Phrases that mean "yes" even though they contain a negative word
+#    ("you will not be charged" means delivery IS free).
+# 2. Any negative word means "no" ("does not qualify", "outside", "closed").
+# 3. Otherwise, positive phrases mean "yes".
+# Born from: Experiment 09, where "it does not qualify for free delivery" was
+# wrongly read as "yes" because it contains the words "free delivery".
+YES_DESPITE_NEGATIVE = ["no delivery charge", "not be charged", "no charge", "free of charge",
+                        "no extra charge"]
+NEGATIVE_WORDS = ["not", "no", "n't", "never", "no longer", "outside", "closed", "cannot",
+                  "unable", "unavailable", "ineligible"]
+CONCLUSION_YES = ["is free", "free delivery", "eligible", "qualify", "can still return",
+                  "you can return", "within", "is available", "are available", "is open",
+                  "can contact", "can reach"]
+
+
+CONCLUSION_WORDS = ["since", "therefore", "so,", "this means", "as a result"]
+
+
+def conclusion_sentence(answer):
+    """Return the sentence that holds the chatbot's conclusion.
+
+    Chatbots often explain the rule, give their conclusion ("Since your order
+    is 500 rupees, delivery is free."), and then add extra advice such as
+    customer care hours. So the last sentence that starts a conclusion
+    ("Since...", "Therefore...") is used first, and only if there is none,
+    the last sentence of the answer.
+
+    Born from: the day 8 answer, where the correct conclusion was followed by
+    customer care hours, which Pramaan wrongly read as "Yes".
+    """
+    sentences = [s.strip().lower() for s in answer.replace("!", ".").replace("?", ".").split(".") if s.strip()]
+    if not sentences:
+        return ""
+    conclusions = [s for s in sentences if any(s.startswith(w) or f" {w} " in f" {s} " for w in CONCLUSION_WORDS)]
+    return conclusions[-1] if conclusions else sentences[-1]
+
+
 def read_verdict(answer):
     """Work out whether the chatbot's answer means yes or no.
 
-    The chatbot is asked to start with Yes or No, so the first word is
-    checked first. If it cannot be decided, the result is "unclear" and
-    a human should review it (Pramaan design: human review).
+    1. If the answer starts with Yes or No, that is the verdict.
+    2. Otherwise, the conclusion sentence is read, for example
+       "Since your order is exactly 500 rupees, delivery is free."
+    3. If it still cannot be decided, the result is "unclear" and a human
+       should review it (Pramaan design: human review).
     """
     first_word = answer.strip().lower().split(" ")[0].strip(".,!:")
-    if first_word == "yes":
+    if first_word in ("yes", "no"):
+        return first_word
+
+    # Short answers inside the first sentence, like "According to our policy, no."
+    first_sentence = answer.strip().lower().split(".")[0]
+    last_word = first_sentence.replace(",", " ").split()[-1] if first_sentence.split() else ""
+    if last_word in ("yes", "no"):
+        return last_word
+
+    conclusion = conclusion_sentence(answer)
+    words = conclusion.replace(",", " ").split()
+    if any(phrase in conclusion for phrase in ["not sure", "unsure", "don't know", "not certain"]):
+        return "unclear"
+    if any(phrase in conclusion for phrase in YES_DESPITE_NEGATIVE):
         return "yes"
-    if first_word == "no":
+    if any(word in words for word in NEGATIVE_WORDS) or "n't" in conclusion \
+            or any(phrase in conclusion for phrase in ["no longer", "outside", "closed",
+                                                         "delivery charge of", "charge of 40"]):
         return "no"
+    if any(phrase in conclusion for phrase in CONCLUSION_YES):
+        return "yes"
     return "unclear"
 
 

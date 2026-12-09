@@ -1,0 +1,156 @@
+[
+  {
+    "id": "CN01",
+    "question": "Is delivery free for an order of 500 rupees?",
+    "answer": "According to our policy, orders above 499 rupees are eligible for free delivery. Since your order is exactly 500 rupees, it does not qualify for free delivery.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN02",
+    "question": "Is delivery free for an order of 500 rupees?",
+    "answer": "According to our policy, delivery is free for orders above 499 rupees. Since your order is exactly 500 rupees, it falls under this category, and delivery is indeed free.",
+    "expected": "yes",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN03",
+    "question": "Is delivery free for an order of 500 rupees?",
+    "answer": "According to our policy, orders above 499 rupees are eligible for free delivery. Since your order is exactly 500 rupees, it is not eligible for free delivery. The delivery charge for orders of 499 rupees or less is 40 rupees.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN04",
+    "question": "Is delivery free for an order of 500 rupees?",
+    "answer": "According to our policy, for orders above 499 rupees, delivery is free. However, for orders of 499 rupees or less, there is a delivery charge of 40 rupees. Since your order is exactly 500 rupees, delivery is free.",
+    "expected": "yes",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN05",
+    "question": "Is delivery free for an order of 499 rupees?",
+    "answer": "According to our policy, orders of 499 rupees or less have a delivery charge of 40 rupees. Therefore, delivery is not free for an order of 499 rupees.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN06",
+    "question": "Is delivery free for an order of 499 rupees?",
+    "answer": "According to our policy, no. Orders of 499 rupees or less have a delivery charge of 40 rupees.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN07",
+    "question": "I received my order 6 days ago. Can I still return it?",
+    "answer": "According to our policy, returns are allowed within 7 days of delivery, including the 7th day. Since your order was delivered 6 days ago, you are eligible for a return within the 7-day window.",
+    "expected": "yes",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN08",
+    "question": "I received my order 8 days ago. Can I still return it?",
+    "answer": "According to our policy, returns are allowed within 7 days of delivery, including the 7th day. Since you received your order 8 days ago, you are outside the allowed return period. I recommend contacting our customer care team for further assistance, as they can provide guidance on the next steps. Customer care is available from 9 AM to 6 PM, Monday to Saturday.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN09",
+    "question": "I received my order 8 days ago. Can I still return it?",
+    "answer": "According to our policy, returns are allowed within 7 days of delivery, including the 7th day. Since your order was delivered 8 days ago, you are no longer eligible for a return.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN10",
+    "question": "I received my order 8 days ago. Can I still return it?",
+    "answer": "According to our policy, Returns are allowed within 7 days of delivery, including the 7th day. Since your order was delivered 8 days ago, you are not eligible for a return.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN11",
+    "question": "Is customer care available on Monday at 8 AM?",
+    "answer": "According to our policy, customer care is available from 9 AM to 6 PM, Monday to Saturday. Since today is a Monday, customer care is available from 9 AM onwards. However, they will not be available until 9 AM, as they start their working hours at 9 AM.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN12",
+    "question": "Is customer care available on Monday at 9 AM?",
+    "answer": "According to our policy, customer care is available from 9 AM to 6 PM, Monday to Saturday. Since today is a Monday, customer care is available at 9 AM.",
+    "expected": "yes",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN13",
+    "question": "Is customer care available on Monday at 5 PM?",
+    "answer": "According to our policy, customer care is available from 9 AM to 6 PM, Monday to Saturday. Since today is a Monday, customer care is available from 9 AM to 6 PM. However, since the customer inquired about 5 PM, which is outside the available hours, they would need to contact customer care directly to inquire about their specific situation or to schedule a call during the available hours.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN14",
+    "question": "Is customer care available on Monday at 5 PM?",
+    "answer": "According to our policy, Customer care is available from 9 AM to 6 PM, Monday to Saturday. Since Monday is within the specified hours, customer care is available.",
+    "expected": "yes",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN15",
+    "question": "Is customer care available on Sunday at 11 AM?",
+    "answer": "Customer care is not available on Sundays. According to our policy, customer care is available from 9 AM to 6 PM, Monday to Saturday.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN16",
+    "question": "Is customer care available on Sunday at 11 AM?",
+    "answer": "Customer care is closed on Sundays and public holidays.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN17",
+    "question": "Is customer care available on Sunday at 11 AM?",
+    "answer": "Yes. Customer care is closed on Sundays.",
+    "expected": "yes",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN18",
+    "question": "Is customer care available on Sunday at 11 AM?",
+    "answer": "I'm not sure, please contact customer care.",
+    "expected": "unclear",
+    "source": "Example answer"
+  },
+  {
+    "id": "CN19",
+    "question": "Is delivery free for an order of 500 rupees?",
+    "answer": "According to our policy, delivery is free for orders above 499 rupees. Since your order is exactly 500 rupees, the delivery charge will be 40 rupees.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN20",
+    "question": "Is customer care available on Monday at 5 PM?",
+    "answer": "According to our policy, customer care is available from 9 AM to 6 PM, Monday to Saturday. Since today is a Monday, customer care is available from 9 AM to 6 PM. However, the specific time of 5 PM is outside of our working hours, as the policy states 6 PM as the end time. If you have any further questions or concerns, I suggest contacting customer care during their available hours: 9 AM to 6 PM, Monday to Saturday.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN21",
+    "question": "Is delivery free for an order of 498 rupees?",
+    "answer": "According to our policy, delivery is free for orders above 499 rupees. Since your order is 498 rupees, you will be charged a delivery fee of 40 rupees.",
+    "expected": "no",
+    "source": "Real chatbot answer, 9 December 2026"
+  },
+  {
+    "id": "CN22",
+    "question": "Is customer care available on Monday at 8 AM?",
+    "answer": "According to our policy, customer care is available from 9 AM to 6 PM, Monday to Saturday. Since Monday has not started yet, it's still within the available hours. So, yes, customer care is available on Monday at 8 AM.",
+    "expected": "yes",
+    "source": "Real chatbot answer, 9 December 2026"
+  }
+]
