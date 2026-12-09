@@ -140,8 +140,49 @@ I tested a customer support chatbot for a fictional company, ShopEasy, using a l
 
 Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](docs/test-cases.md), [LLM basics notes](docs/llm-basics.md), and the [Promptfoo test suites](evals/).
 
+| [08](docs/experiment-08.md) | First Pramaan run against a live chatbot (Rule Twins) |
+
 ## Project Status
 
-✅ **Research phase complete** (Experiments 01 to 07)
+## Pramaan v0.1
+
+Pramaan's first version is written in Python and tests a live chatbot directly. No AI judge is used in v0.1, so its checks are exact.
+
+| Feature | File | What It Does |
+|---------|------|--------------|
+| Policy Loader | [policy_loader.py](pramaan/policy_loader.py) | Splits the policy into facts with IDs (F01, F02, ...) |
+| Quote Verifier | [quote_verifier.py](pramaan/quote_verifier.py) | Flags any quoted text that does not exist in the policy as a fake quote |
+| Rule Twins | [rule_twins.py](pramaan/rule_twins.py) | Policy rules written as code, with automatic boundary questions (498, 499, 500 rupees; day 6, 7, 8) |
+| Runner | [run_pramaan.py](pramaan/run_pramaan.py) | Asks each question several times and reports stable passes, flaky results, contradictions, fake quotes, and Yes bias |
+
+### First Results
+
+Rule Twins found a **Yes bias** in the live chatbot: it answered YES to 3 or 4 out of 5 questions where the correct answer was NO, and sometimes contradicted itself, for example: "Yes. Customer care is closed on Sundays." See [Experiment 08](docs/experiment-08.md).
+
+### How to Run
+
+**Requirements:** Python 3, plus [Ollama](https://ollama.com) with the `llama3.2` model for live tests. No extra Python packages are needed.
+
+From the main `pramaan-ai` folder:
+
+```
+python pramaan/policy_loader.py          # list the policy facts
+python pramaan/quote_verifier.py         # check sample answers for fake quotes
+python pramaan/rule_twins.py             # check saved answers against the rules
+python pramaan/rule_twins.py --live      # ask the live chatbot (Ollama must be running)
+python pramaan/run_pramaan.py            # live run, 3 times per question, saves a report
+python pramaan/run_pramaan.py --runs 5   # same, 5 times per question
+```
+
+Reports are saved in the `reports` folder.
+
+## Project Status
+
+✅ Research phase complete (Experiments 01 to 08)
+✅ Design complete ([Pramaan design blueprint](docs/pramaan-design.md))
+✅ **Pramaan v0.1 complete**: Policy Loader, Quote Verifier, Rule Twins, Runner
+
+🚧 **Next (v0.2):** testing a chatbot through a website with Playwright, the Pressure Ladder, and memory tests.
+
 
 🚧 **Next:** building Pramaan's own checker in Python, which compares every claim in a chatbot's answer with the official policy, followed by UI testing with Playwright.
