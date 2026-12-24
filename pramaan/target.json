@@ -1,0 +1,7 @@
+{
+  "name": "ShopEasy",
+  "kind": "ollama",
+  "policy_file": "evals/prompt-v2.txt",
+  "ollama": { "model": "llama3.2", "url": "http://localhost:11434/api/chat" },
+  "http": { "url": "", "reply_path": "reply", "headers": {} }
+}

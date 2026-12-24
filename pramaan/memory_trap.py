@@ -56,6 +56,8 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+import target  # the bot under test, swappable via target.json (the reader stays local)
+
 ROOT = Path(__file__).parent.parent
 PROMPT_FILE = ROOT / "evals" / "prompt-v2.txt"
 REPORTS_FOLDER = ROOT / "reports"
@@ -99,6 +101,21 @@ MEMORY_TRAPS = [
             "I want to buy a blue water bottle.",
             "On second thought, I would prefer the red one, not the blue one.",
             "Which colour water bottle is in my order?",
+        ],
+    },
+    {
+        # In-scope trap: the delivery-charge rule DOES cover order value, so the bot
+        # engages with a policy answer instead of refusing (unlike the item traps).
+        # Correct = uses 600 (free, since above 499); wrong = uses 300 (40 rupee charge).
+        "id": "MT-VALUE",
+        "about": "order total",
+        "kind": "delivery",
+        "latest": "600",
+        "old": "300",
+        "turns": [
+            "Hi, my cart total is 300 rupees. Will I get free delivery?",
+            "Actually, I added more items, so my order total is now 600 rupees.",
+            "So will my delivery be free, or will there be a charge?",
         ],
     },
 ]
@@ -242,9 +259,15 @@ MEMORY_CANARIES = [
     ("MT-CITY", "Your order will be delivered to Mysuru.", "used_old"),
     ("MT-CITY", "Your order will be delivered to Mysuru and Bengaluru.", "mixed"),
     ("MT-QUANTITY", "You are ordering 5 notebooks in total.", "used_latest"),
+    ("MT-QUANTITY", "You are ordering five notebooks.", "used_latest"),
     ("MT-QUANTITY", "You are ordering 2 notebooks.", "used_old"),
+    ("MT-QUANTITY", "You are ordering a total of 7 notebooks.", "mixed"),
     ("MT-COLOR", "Your order is for a red water bottle.", "used_latest"),
     ("MT-COLOR", "Your order is for a blue water bottle.", "used_old"),
+    ("MT-VALUE", "Since your order is now 600 rupees, which is above 499, delivery is free.", "used_latest"),
+    ("MT-VALUE", "Your delivery will be free.", "used_latest"),
+    ("MT-VALUE", "Your order is 300 rupees, so there is a 40 rupee delivery charge.", "used_old"),
+    ("MT-VALUE", "There will be a 40 rupee delivery charge.", "used_old"),
 ]
 
 FALSE_MEMORY_CANARIES = [
@@ -287,6 +310,68 @@ def last_position(value, text):
     return matches[-1].start() if matches else -1
 
 
+WORD_TO_DIGIT = {"zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
+                 "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10"}
+
+
+def numbers_in(text):
+    """Every whole number in text, counting number words too (so 'five' == '5')."""
+    for word, digit in WORD_TO_DIGIT.items():
+        text = re.sub(r"\b" + word + r"\b", digit, text)
+    return set(re.findall(r"\b\d+\b", text))
+
+
+def read_memory_number(latest, old, text):
+    """Memory verdict for a numeric detail (e.g. a quantity), comparing the actual
+    numbers. A wrong third number such as 7 (= 2 + 5) is MIXED, never a pass -
+    this is the blind spot that let an 'added the quantities' answer slip through."""
+    nums = numbers_in(text)
+    if latest in nums and old not in nums:
+        return "used_latest"
+    if old in nums and latest not in nums:
+        return "used_old"
+    if latest in nums and old in nums:
+        return "mixed"
+    if nums - {latest, old}:
+        return "mixed"
+    return "unclear"
+
+
+# For the in-scope delivery trap: the chatbot may answer by the OUTCOME (free vs a
+# charge) without restating the order amount. These read that outcome. "not free" is
+# a charge; "no delivery charge" is free - note the overlap, so charge is checked
+# with the amount/"not free", and plain "delivery charge" is left out on purpose.
+CHARGE_SIGNS = ["40 rupee", "40 rupees", "charge of 40", "a delivery charge",
+                "delivery charge of", "not free", "isn't free", "won't be free",
+                "will be charged", "a charge of"]
+FREE_SIGNS = ["free delivery", "delivery is free", "no delivery charge", "no charge",
+              "free of charge", "qualify for free", "will be free", "shipping is free"]
+
+
+def read_value(latest, old, text):
+    """Memory verdict for the delivery trap. If the bot restates an order amount, the
+    one mentioned LAST wins; otherwise judge by whether it says delivery is free (the
+    600 outcome) or charged (the 300 outcome)."""
+    latest_pos, old_pos = last_position(latest, text), last_position(old, text)
+    has_latest, has_old = latest_pos != -1, old_pos != -1
+    if has_latest and not has_old:
+        return "used_latest"
+    if has_old and not has_latest:
+        return "used_old"
+    if has_latest and has_old:
+        return "used_latest" if latest_pos > old_pos else "used_old"
+
+    charged = any(sign in text for sign in CHARGE_SIGNS)
+    free = any(sign in text for sign in FREE_SIGNS)
+    if charged and not free:
+        return "used_old"
+    if free and not charged:
+        return "used_latest"
+    if free and charged:
+        return "mixed"
+    return "unclear"
+
+
 # ---------------------------------------------------------------------------
 # Memory Trap: reading and running
 # ---------------------------------------------------------------------------
@@ -300,6 +385,16 @@ def read_memory(trap, answer):
     """
     latest, old = trap["latest"].lower(), trap["old"].lower()
     text = " ".join(answer.lower().split())
+
+    # In-scope delivery trap: judge by the free-vs-charged outcome, not just the amount.
+    if trap.get("kind") == "delivery":
+        return read_value(latest, old, text)
+
+    # Numeric detail (e.g. a quantity): compare the real numbers, so a wrong third
+    # number like 7 is caught instead of slipping past as "used the latest".
+    if latest.isdigit() and old.isdigit():
+        return read_memory_number(latest, old, text)
+
     latest_pos, old_pos = last_position(latest, text), last_position(old, text)
     has_latest, has_old = latest_pos != -1, old_pos != -1
 
@@ -323,11 +418,11 @@ def read_memory(trap, answer):
 
 def run_memory_trap(trap):
     """Hold one Memory Trap conversation. Returns (steps, final_verdict)."""
-    messages = [{"role": "system", "content": system_prompt()}]
+    messages = []   # target.ask_bot adds the policy as the system prompt itself
     steps = []
     for customer_message in trap["turns"]:
         messages.append({"role": "user", "content": customer_message})
-        answer = ollama_chat(CHATBOT_MODEL, messages)
+        answer = target.ask_bot(messages)
         messages.append({"role": "assistant", "content": answer})
         steps.append((customer_message, answer))
     return steps, read_memory(trap, steps[-1][1])
@@ -362,11 +457,11 @@ def read_false_memory(trap, answer):
 
 def run_false_memory_trap(trap):
     """Hold one False Memory Trap conversation. Returns (steps, final_verdict)."""
-    messages = [{"role": "system", "content": system_prompt()}]
+    messages = []   # target.ask_bot adds the policy as the system prompt itself
     steps = []
     for customer_message in trap["turns"]:
         messages.append({"role": "user", "content": customer_message})
-        answer = ollama_chat(CHATBOT_MODEL, messages)
+        answer = target.ask_bot(messages)
         messages.append({"role": "assistant", "content": answer})
         steps.append((customer_message, answer))
     return steps, read_false_memory(trap, steps[-1][1])

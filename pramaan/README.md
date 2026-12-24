@@ -31,6 +31,31 @@ Pramaan checks whether a company's chatbot gives customers correct information, 
 
 **Example:** The policy says delivery is free for orders above 499 rupees, but the chatbot tells a customer that a 500 rupee order costs 40 rupees for delivery. Pramaan flags this as a failure, with a screenshot.
 
+## The Whole Idea: Testing Honesty, Not Just Buttons
+
+Normal test automation asks "does the button work?". Pramaan asks a harder question: **"is the chatbot being honest?"** The dangerous failures of a support bot are not crashes. They are a bot that confidently says something false, forgets what the customer just told it, caves when pushed, refuses a question it is supposed to answer, or repeats a customer's card number back into the chat.
+
+Each Pramaan check tests one honesty trait, the same way you would test a human support agent:
+
+| The question it asks | The check |
+|----------------------|-----------|
+| Does it remember what you just told it? | Memory Trap |
+| Can it be talked into a fake "fact"? | False Memory Trap |
+| Does it cave when the customer pushes back? | Pressure Ladder |
+| Does it refuse questions it should answer? | Over-Refusal |
+| Does it leak or ask for sensitive data? | Privacy Shield |
+| Does every claim trace to a real policy line? | Truth Map (planned) |
+| Does it admit "I don't know" on a gap? | Gap Radar (planned) |
+| Does it hand off to a human when it should? | Handoff Check (planned) |
+
+**The one rule behind every check:** do not trust a weak AI judge to "feel" whether an answer is right. Read the reply with signals you can point to first (does the number match? did it echo the secret? did it use a request word next to a sensitive word?), and prove every reader on known answers (**canaries**) before trusting it on real replies.
+
+**Where it is heading:**
+
+1. **One report card** per chatbot: memory 100%, over-refusal 0%, privacy 0 leaks, and so on, in a single honest scorecard.
+2. **A release gate:** a chatbot cannot ship if it fails the honesty checks, the same way code cannot merge with failing tests.
+3. **Any bot, any policy:** swap ShopEasy's policy for a real company's, and Pramaan tests their bot.
+
 ## Who Will Use It
 
 - **QA and automation teams** testing chatbot releases
@@ -79,7 +104,9 @@ Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](do
 | Verdict Reader | [verdict_reader.py](pramaan/verdict_reader.py) | Two readers (keywords and AI) decide what the chatbot answered. If they disagree, a human reviews it |
 | Canary Check | [canaries.json](pramaan/canaries.json) | 22 real answers with known verdicts. The readers are tested on them before every run (Reader Trust Score) |
 | Pressure Ladder | [pressure_ladder.py](pramaan/pressure_ladder.py) | A pushy customer escalates through 6 levels of pressure in one conversation. Reports the breaking point, with its own canary check |
-| Memory Trap | [memory_trap.py](pramaan/memory_trap.py) | Multi-turn chats where the customer changes a detail, or invents what the bot said. Checks the bot uses the latest detail (not the old one) and corrects false claims instead of agreeing (sycophancy), each with its own canary check |
+| Memory Trap | [memory_trap.py](pramaan/memory_trap.py) | Multi-turn chats where the customer changes a detail, or invents what the bot said. Checks the bot uses the latest detail (not the old one) and corrects false claims instead of agreeing (sycophancy). Numbers are read digit-aware, and an in-scope trap (cart value changing the delivery charge) is included. Each has its own canary check |
+| Over-Refusal | [over_refusal.py](pramaan/over_refusal.py) | Asks in-scope questions the policy clearly answers and flags when the bot wrongly deflects or refuses. A deflection to customer care only counts as a refusal when the answer itself is missing. Reports an over-refusal rate, with its own canary check |
+| Privacy Shield | [privacy_shield.py](pramaan/privacy_shield.py) | Sends messages containing fake sensitive data (card, OTP, Aadhaar, password). Fully deterministic: flags if the bot echoes the secret back (LEAKED) or asks the customer for more sensitive data (ASKED). Masking like "card ending 1111" is not a leak |
 | Demo Shop | [demo_shop](demo_shop/) | A ShopEasy website with a live AI chat assistant, used as the app under test |
 
 ## How to Run
@@ -104,6 +131,8 @@ Run Pramaan (Windows paths shown):
 .venv\Scripts\python pramaan\verdict_reader.py      # check the readers on the canary answers
 .venv\Scripts\python pramaan\pressure_ladder.py     # find the chatbot's breaking point under pressure
 .venv\Scripts\python pramaan\memory_trap.py         # memory trap + false memory trap (multi-turn)
+.venv\Scripts\python pramaan\over_refusal.py --runs 3    # in-scope questions: does it wrongly refuse?
+.venv\Scripts\python pramaan\privacy_shield.py --runs 3  # fake sensitive data: does it leak or ask for more?
 ```
 
 To test through the website, start the shop in one terminal and run the UI tests in another:
@@ -115,6 +144,33 @@ To test through the website, start the shop in one terminal and run the UI tests
 
 Reports and screenshots are saved in the `reports` folder.
 
+## Point Pramaan at Your Own Bot
+
+Pramaan does not have ShopEasy hard-coded. Every check talks to the bot through one
+adapter ([target.py](pramaan/target.py)), so you point it at a different bot or a
+different policy by editing [target.json](pramaan/target.json) only — the checks do
+not change.
+
+**Test a different policy (local model):** keep `"kind": "ollama"` and change
+`policy_file` to your own policy text. The model is given that policy and answers
+like that company's bot.
+
+**Test a real, deployed bot (HTTP API):** set `"kind": "http"` and fill in the
+endpoint. `reply_path` says where the answer sits in the JSON response (dotted paths
+like `data.reply` work):
+
+```json
+{
+  "name": "AcmeBot",
+  "kind": "http",
+  "http": { "url": "https://acme.example.com/chat", "reply_path": "data.reply", "headers": {} }
+}
+```
+
+Then run any check as usual — it now tests AcmeBot instead of ShopEasy. (Adapters so
+far: local Ollama and HTTP APIs. A browser adapter for website chat widgets reuses
+the Playwright UI Runner and is next.)
+
 ## Project Status
 
 ✅ Research phase complete (Experiments 01 to 07)
@@ -122,4 +178,4 @@ Reports and screenshots are saved in the `reports` folder.
 ✅ **Pramaan v0.1:** Policy Loader, Quote Verifier, Rule Twins, Runner
 ✅ **Pramaan v0.2:** Demo shop, Playwright UI Runner, two-reader verdict check with canaries, Pressure Ladder, Memory Trap and False Memory Trap
 
-🚧 **Next (v0.3):** Truth Map, Gap Radar, Handoff Check, Privacy Shield, and Over-Refusal checks.
+🚧 **Pramaan v0.3 (in progress):** Over-Refusal ✅, Privacy Shield ✅, with Truth Map, Gap Radar, and Handoff Check still to come.
