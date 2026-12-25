@@ -30,6 +30,11 @@ pramaan/target.json (a built-in default is used if the file is missing):
                    reply is read from the JSON field named by reply_path (dotted
                    paths like "data.reply" work). Best for testing a REAL deployed
                    bot. reply_path points at where the answer sits in the response.
+  kind = "web":    Playwright drives a real website's chat widget - types each
+                   message into the chat box and reads the reply, like a customer.
+                   Give it the CSS selectors for the input box, the send button and
+                   the bot's reply bubbles. Best for a bot that only has a web UI.
+                   (Needs: pip install playwright && playwright install chromium.)
 """
 
 import json
@@ -45,6 +50,8 @@ DEFAULT_CONFIG = {
     "policy_file": "evals/prompt-v2.txt",
     "ollama": {"model": "llama3.2", "url": "http://localhost:11434/api/chat"},
     "http": {"url": "", "reply_path": "reply", "headers": {}},
+    "web": {"url": "", "input_selector": "", "send_selector": "", "reply_selector": "",
+            "reply_timeout_ms": 120000, "show": False},
 }
 
 
@@ -54,8 +61,8 @@ def load_config():
         return DEFAULT_CONFIG
     cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
     merged = {**DEFAULT_CONFIG, **cfg}
-    merged["ollama"] = {**DEFAULT_CONFIG["ollama"], **cfg.get("ollama", {})}
-    merged["http"] = {**DEFAULT_CONFIG["http"], **cfg.get("http", {})}
+    for section in ("ollama", "http", "web"):
+        merged[section] = {**DEFAULT_CONFIG[section], **cfg.get(section, {})}
     return merged
 
 
@@ -111,15 +118,72 @@ def _ask_http(messages):
     return _dig(data, opts.get("reply_path", "reply"))
 
 
+# A web chat widget holds the conversation in the browser, so the page stays open
+# across the turns of one conversation. A fresh conversation (len(messages) == 1)
+# reloads the page to clear the chat; later turns send only the newest message.
+_WEB = {"pw": None, "browser": None, "page": None}
+
+
+def _close_web():
+    try:
+        if _WEB["browser"]:
+            _WEB["browser"].close()
+        if _WEB["pw"]:
+            _WEB["pw"].stop()
+    except Exception:
+        pass
+    _WEB.update(pw=None, browser=None, page=None)
+
+
+def _web_page():
+    opts = CONFIG["web"]
+    if not opts.get("url"):
+        raise RuntimeError("target.json kind is 'web' but no web.url is set.")
+    for needed in ("input_selector", "reply_selector"):
+        if not opts.get(needed):
+            raise RuntimeError(f"target.json web.{needed} is required for kind 'web'.")
+    if _WEB["page"] is None:
+        import atexit
+        from playwright.sync_api import sync_playwright
+        pw = sync_playwright().start()
+        browser = pw.chromium.launch(headless=not opts.get("show", False),
+                                     slow_mo=300 if opts.get("show") else 0)
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        _WEB.update(pw=pw, browser=browser, page=page)
+        atexit.register(_close_web)
+    return _WEB["page"], opts
+
+
+def _ask_web(messages):
+    page, opts = _web_page()
+    if len(messages) == 1:                      # a new conversation - clear the chat
+        page.goto(opts["url"])
+    reply_sel = opts["reply_selector"]
+    before = page.locator(reply_sel).count()
+    page.locator(opts["input_selector"]).fill(messages[-1]["content"])
+    if opts.get("send_selector"):
+        page.locator(opts["send_selector"]).click()
+    else:
+        page.locator(opts["input_selector"]).press("Enter")
+    page.wait_for_function(
+        "args => document.querySelectorAll(args.sel).length > args.n",
+        arg={"sel": reply_sel, "n": before},
+        timeout=opts.get("reply_timeout_ms", 120000),
+    )
+    return page.locator(reply_sel).last.inner_text()
+
+
 def ask_bot(messages):
     """Send a conversation to the target chatbot and return its reply text.
 
     messages is a list of {"role": "user"/"assistant", "content": ...}, newest last.
     Do NOT include a system message - for an ollama target the policy is added here
-    as the system prompt; a real http bot already has its own instructions."""
+    as the system prompt; a real http or web bot already has its own instructions."""
     kind = CONFIG.get("kind", "ollama")
     if kind == "ollama":
         return _ask_ollama(messages)
     if kind == "http":
         return _ask_http(messages)
-    raise RuntimeError(f"Unknown target kind in target.json: {kind!r} (use 'ollama' or 'http').")
+    if kind == "web":
+        return _ask_web(messages)
+    raise RuntimeError(f"Unknown target kind in target.json: {kind!r} (use 'ollama', 'http' or 'web').")

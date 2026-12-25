@@ -2,6 +2,17 @@
   "name": "ShopEasy",
   "kind": "ollama",
   "policy_file": "evals/prompt-v2.txt",
+
   "ollama": { "model": "llama3.2", "url": "http://localhost:11434/api/chat" },
-  "http": { "url": "", "reply_path": "reply", "headers": {} }
+
+  "http": { "url": "", "reply_path": "reply", "headers": {} },
+
+  "web": {
+    "url": "http://localhost:8000",
+    "input_selector": "[data-testid='chat-input']",
+    "send_selector": "[data-testid='chat-send']",
+    "reply_selector": "[data-testid='bot-message']",
+    "reply_timeout_ms": 120000,
+    "show": true
+  }
 }

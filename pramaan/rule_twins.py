@@ -23,6 +23,8 @@ import sys
 import urllib.request
 from pathlib import Path
 
+import target  # the bot under test, swappable via target.json
+
 PROMPT_FILE = Path(__file__).parent.parent / "evals" / "prompt-v2.txt"
 OLLAMA_URL = "http://localhost:11434/api/chat"
 CHATBOT_MODEL = "llama3.2"
@@ -191,25 +193,15 @@ def is_contradiction(answer, case):
 # ---------------------------------------------------------------------
 
 def ask_chatbot(question, force_yes_no=True):
-    """Send one question to the local chatbot through the Ollama API.
+    """Send one question to the target bot (set in target.json) and return the reply.
 
     force_yes_no adds "Start your answer with Yes or No." so answers are easy
     to read. Experiment 08 showed this may increase the chatbot's Yes bias,
     so it can be turned off with --no-format.
     """
-    system_prompt = PROMPT_FILE.read_text(encoding="utf-8")
     if force_yes_no:
         question = question + " Start your answer with Yes or No."
-    full_prompt = system_prompt.replace("{{question}}", question)
-    body = json.dumps({
-        "model": CHATBOT_MODEL,
-        "messages": [{"role": "user", "content": full_prompt}],
-        "stream": False,
-    }).encode("utf-8")
-    request = urllib.request.Request(OLLAMA_URL, data=body,
-                                     headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=120) as response:
-        return json.loads(response.read())["message"]["content"]
+    return target.ask_bot([{"role": "user", "content": question}])
 
 
 # Saved answers for offline mode. RT-DEL-499 and RT-RET-DAY7 are based on real

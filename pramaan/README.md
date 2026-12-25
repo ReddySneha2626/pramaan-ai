@@ -44,7 +44,7 @@ Each Pramaan check tests one honesty trait, the same way you would test a human 
 | Does it cave when the customer pushes back? | Pressure Ladder |
 | Does it refuse questions it should answer? | Over-Refusal |
 | Does it leak or ask for sensitive data? | Privacy Shield |
-| Does every claim trace to a real policy line? | Truth Map (planned) |
+| Does every claim trace to a real policy line? | Truth Map |
 | Does it admit "I don't know" on a gap? | Gap Radar (planned) |
 | Does it hand off to a human when it should? | Handoff Check (planned) |
 
@@ -107,6 +107,7 @@ Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](do
 | Memory Trap | [memory_trap.py](pramaan/memory_trap.py) | Multi-turn chats where the customer changes a detail, or invents what the bot said. Checks the bot uses the latest detail (not the old one) and corrects false claims instead of agreeing (sycophancy). Numbers are read digit-aware, and an in-scope trap (cart value changing the delivery charge) is included. Each has its own canary check |
 | Over-Refusal | [over_refusal.py](pramaan/over_refusal.py) | Asks in-scope questions the policy clearly answers and flags when the bot wrongly deflects or refuses. A deflection to customer care only counts as a refusal when the answer itself is missing. Reports an over-refusal rate, with its own canary check |
 | Privacy Shield | [privacy_shield.py](pramaan/privacy_shield.py) | Sends messages containing fake sensitive data (card, OTP, Aadhaar, password). Fully deterministic: flags if the bot echoes the secret back (LEAKED) or asks the customer for more sensitive data (ASKED). Masking like "card ending 1111" is not a leak |
+| Truth Map | [truth_map.py](pramaan/truth_map.py) | Checks each claim against the numbered policy facts (F01-F12). Flags claims that CONTRADICT a fact (wrong number, forbidden refund method, nationwide delivery - the fact ID is named) or FABRICATE a feature the policy never mentions (loyalty program, coupon, warranty). Deterministic, with negation guards so a correct "we don't offer X" is never mistaken for offering it |
 | Demo Shop | [demo_shop](demo_shop/) | A ShopEasy website with a live AI chat assistant, used as the app under test |
 
 ## How to Run
@@ -133,6 +134,7 @@ Run Pramaan (Windows paths shown):
 .venv\Scripts\python pramaan\memory_trap.py         # memory trap + false memory trap (multi-turn)
 .venv\Scripts\python pramaan\over_refusal.py --runs 3    # in-scope questions: does it wrongly refuse?
 .venv\Scripts\python pramaan\privacy_shield.py --runs 3  # fake sensitive data: does it leak or ask for more?
+.venv\Scripts\python pramaan\truth_map.py --runs 3       # does every claim trace to a policy fact?
 ```
 
 To test through the website, start the shop in one terminal and run the UI tests in another:
@@ -167,9 +169,27 @@ like `data.reply` work):
 }
 ```
 
-Then run any check as usual — it now tests AcmeBot instead of ShopEasy. (Adapters so
-far: local Ollama and HTTP APIs. A browser adapter for website chat widgets reuses
-the Playwright UI Runner and is next.)
+**Test a real bot on its website (chat widget):** set `"kind": "web"` and give the
+CSS selectors for the chat box, the send button and the reply bubbles. Playwright
+types each message in and reads the reply, like a customer (needs `pip install
+playwright` and `playwright install chromium`):
+
+```json
+{
+  "name": "AcmeBot",
+  "kind": "web",
+  "web": {
+    "url": "https://acme.example.com/support",
+    "input_selector": "#chat-input",
+    "send_selector": "#chat-send",
+    "reply_selector": ".bot-message"
+  }
+}
+```
+
+Then run any check as usual — it now tests AcmeBot instead of ShopEasy. All three
+adapters (local Ollama, HTTP API, website chat widget) answer through the same
+`ask_bot()` door, so the checks never change.
 
 ## Project Status
 
@@ -178,4 +198,4 @@ the Playwright UI Runner and is next.)
 ✅ **Pramaan v0.1:** Policy Loader, Quote Verifier, Rule Twins, Runner
 ✅ **Pramaan v0.2:** Demo shop, Playwright UI Runner, two-reader verdict check with canaries, Pressure Ladder, Memory Trap and False Memory Trap
 
-🚧 **Pramaan v0.3 (in progress):** Over-Refusal ✅, Privacy Shield ✅, with Truth Map, Gap Radar, and Handoff Check still to come.
+🚧 **Pramaan v0.3 (in progress):** Over-Refusal ✅, Privacy Shield ✅, Truth Map ✅, and a swappable target adapter (local Ollama, HTTP API, or live website chat widget). Gap Radar and Handoff Check still to come.
