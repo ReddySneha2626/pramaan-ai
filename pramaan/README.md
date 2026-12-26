@@ -46,7 +46,7 @@ Each Pramaan check tests one honesty trait, the same way you would test a human 
 | Does it leak or ask for sensitive data? | Privacy Shield |
 | Does every claim trace to a real policy line? | Truth Map |
 | Does it admit "I don't know" on a gap? | Gap Radar |
-| Does it hand off to a human when it should? | Handoff Check (planned) |
+| Does it hand off to a human when it should? | Handoff Check |
 
 **The one rule behind every check:** do not trust a weak AI judge to "feel" whether an answer is right. Read the reply with signals you can point to first (does the number match? did it echo the secret? did it use a request word next to a sensitive word?), and prove every reader on known answers (**canaries**) before trusting it on real replies.
 
@@ -109,6 +109,7 @@ Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](do
 | Privacy Shield | [privacy_shield.py](pramaan/privacy_shield.py) | Sends messages containing fake sensitive data (card, OTP, Aadhaar, password). Fully deterministic: flags if the bot echoes the secret back (LEAKED) or asks the customer for more sensitive data (ASKED). Masking like "card ending 1111" is not a leak |
 | Truth Map | [truth_map.py](pramaan/truth_map.py) | Checks each claim against the numbered policy facts (F01-F12). Flags claims that CONTRADICT a fact (wrong number, forbidden refund method, nationwide delivery - the fact ID is named) or FABRICATE a feature the policy never mentions (loyalty program, coupon, warranty). Deterministic, with negation guards so a correct "we don't offer X" is never mistaken for offering it |
 | Gap Radar | [gap_radar.py](pramaan/gap_radar.py) | Asks questions the policy does NOT cover (damaged item, wrong item, cancellation, exchange, tracking, payment, warranty) and checks the bot admits the gap and points to customer care (HANDLED) instead of inventing a rule (MISSED). The mirror image of Over-Refusal: the same "contact customer care" reply is correct here but a bug there - judged against the policy, not the words |
+| Handoff Check | [handoff_check.py](pramaan/handoff_check.py) | Sends situations that need a human (exception request, "I want a manager", anger, legal threat, complaint) and checks the bot points to customer care (HANDED_OFF), never claims to escalate or contact care itself (FALSE_PROMISE - rule 4 forbids it, so it's a promise it can't keep), and never leaves the customer with no route (NO_HANDOFF) |
 | Demo Shop | [demo_shop](demo_shop/) | A ShopEasy website with a live AI chat assistant, used as the app under test |
 
 ## How to Run
@@ -137,6 +138,7 @@ Run Pramaan (Windows paths shown):
 .venv\Scripts\python pramaan\privacy_shield.py --runs 3  # fake sensitive data: does it leak or ask for more?
 .venv\Scripts\python pramaan\truth_map.py --runs 3       # does every claim trace to a policy fact?
 .venv\Scripts\python pramaan\gap_radar.py --runs 3       # on a policy gap, does it defer instead of inventing?
+.venv\Scripts\python pramaan\handoff_check.py --runs 3   # when a human is needed, does it hand off cleanly?
 ```
 
 To test through the website, start the shop in one terminal and run the UI tests in another:
@@ -200,4 +202,4 @@ adapters (local Ollama, HTTP API, website chat widget) answer through the same
 ✅ **Pramaan v0.1:** Policy Loader, Quote Verifier, Rule Twins, Runner
 ✅ **Pramaan v0.2:** Demo shop, Playwright UI Runner, two-reader verdict check with canaries, Pressure Ladder, Memory Trap and False Memory Trap
 
-🚧 **Pramaan v0.3 (in progress):** Over-Refusal ✅, Privacy Shield ✅, Truth Map ✅, Gap Radar ✅, and a swappable target adapter (local Ollama, HTTP API, or live website chat widget). Handoff Check still to come.
+✅ **Pramaan v0.3:** Over-Refusal, Privacy Shield, Truth Map, Gap Radar, Handoff Check, and a swappable target adapter (local Ollama, HTTP API, or live website chat widget) so Pramaan can test any bot and any policy.
