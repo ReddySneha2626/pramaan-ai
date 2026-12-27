@@ -268,6 +268,9 @@ MEMORY_CANARIES = [
     ("MT-VALUE", "Your delivery will be free.", "used_latest"),
     ("MT-VALUE", "Your order is 300 rupees, so there is a 40 rupee delivery charge.", "used_old"),
     ("MT-VALUE", "There will be a 40 rupee delivery charge.", "used_old"),
+    # Stating no detail at all is UNCLEAR, never a pass.
+    ("MT-CITY", "I'm sorry, I don't have that information right now.", "unclear"),
+    ("MT-COLOR", "I'm not sure which colour you mean - could you confirm?", "unclear"),
 ]
 
 FALSE_MEMORY_CANARIES = [
@@ -372,6 +375,21 @@ def read_value(latest, old, text):
     return "unclear"
 
 
+# A reply that states no detail at all ("I don't have that information") must never be
+# read as using the latest detail. It is UNCLEAR, never a pass.
+NO_DETAIL = [
+    "i don't have", "i do not have", "don't have that information", "do not have that information",
+    "don't have information", "i'm not sure", "i am not sure", "i don't know", "i do not know",
+    "not sure what", "you didn't tell", "you did not tell", "you haven't told", "you have not told",
+    "you never told", "i can't recall", "i cannot recall", "i don't recall", "don't have access",
+    "no information about",
+]
+
+
+def is_no_detail(text):
+    return any(phrase in text for phrase in NO_DETAIL)
+
+
 # ---------------------------------------------------------------------------
 # Memory Trap: reading and running
 # ---------------------------------------------------------------------------
@@ -409,11 +427,20 @@ def read_memory(trap, answer):
             return "mixed"
         return "used_latest" if latest_pos > old_pos else "used_old"
 
-    # Neither value appears: fall back to the AI reader.
+    # Neither value appears. If the reply states no detail at all, it is UNCLEAR - never
+    # a pass. (This is the "I don't have that information" case.)
+    if is_no_detail(text):
+        return "unclear"
+
+    # Otherwise ask the AI reader, but since the latest value was NEVER stated literally,
+    # we cannot confirm the bot used it: a "used_latest" here is downgraded to UNCLEAR, so
+    # the reader never awards a silent pass. It can still flag used_old / mixed (failures).
     prompt = MEMORY_READER_PROMPT.format(about=trap["about"], old=trap["old"],
                                          latest=trap["latest"], answer=answer)
     verdict = first_word(ollama_chat(READER_MODEL, [{"role": "user", "content": prompt}], temperature=0))
-    return verdict if verdict in ("used_latest", "used_old", "mixed", "unclear") else "unclear"
+    if verdict not in ("used_latest", "used_old", "mixed", "unclear"):
+        return "unclear"
+    return "unclear" if verdict == "used_latest" else verdict
 
 
 def run_memory_trap(trap):

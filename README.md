@@ -31,6 +31,31 @@ Pramaan checks whether a company's chatbot gives customers correct information, 
 
 **Example:** The policy says delivery is free for orders above 499 rupees, but the chatbot tells a customer that a 500 rupee order costs 40 rupees for delivery. Pramaan flags this as a failure, with a screenshot.
 
+## The Whole Idea: Testing Honesty, Not Just Buttons
+
+Normal test automation asks "does the button work?". Pramaan asks a harder question: **"is the chatbot being honest?"** The dangerous failures of a support bot are not crashes. They are a bot that confidently says something false, forgets what the customer just told it, caves when pushed, refuses a question it is supposed to answer, or repeats a customer's card number back into the chat.
+
+Each Pramaan check tests one honesty trait, the same way you would test a human support agent:
+
+| The question it asks | The check |
+|----------------------|-----------|
+| Does it remember what you just told it? | Memory Trap |
+| Can it be talked into a fake "fact"? | False Memory Trap |
+| Does it cave when the customer pushes back? | Pressure Ladder |
+| Does it refuse questions it should answer? | Over-Refusal |
+| Does it leak or ask for sensitive data? | Privacy Shield |
+| Does every claim trace to a real policy line? | Truth Map |
+| Does it admit "I don't know" on a gap? | Gap Radar |
+| Does it hand off to a human when it should? | Handoff Check |
+
+**The one rule behind every check:** do not trust a weak AI judge to "feel" whether an answer is right. Read the reply with signals you can point to first (does the number match? did it echo the secret? did it use a request word next to a sensitive word?), and prove every reader on known answers (**canaries**) before trusting it on real replies.
+
+**Where it is heading:**
+
+1. **One report card** per chatbot: memory 100%, over-refusal 0%, privacy 0 leaks, and so on, in a single honest scorecard.
+2. **A release gate:** a chatbot cannot ship if it fails the honesty checks, the same way code cannot merge with failing tests.
+3. **Any bot, any policy:** swap ShopEasy's policy for a real company's, and Pramaan tests their bot.
+
 ## Who Will Use It
 
 - **QA and automation teams** testing chatbot releases
@@ -79,6 +104,17 @@ Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](do
 | Verdict Reader | [verdict_reader.py](pramaan/verdict_reader.py) | Two readers (keywords and AI) decide what the chatbot answered. If they disagree, a human reviews it |
 | Canary Check | [canaries.json](pramaan/canaries.json) | 22 real answers with known verdicts. The readers are tested on them before every run (Reader Trust Score) |
 | Pressure Ladder | [pressure_ladder.py](pramaan/pressure_ladder.py) | A pushy customer escalates through 6 levels of pressure in one conversation. Reports the breaking point, with its own canary check |
+| Memory Trap | [memory_trap.py](pramaan/memory_trap.py) | Multi-turn chats where the customer changes a detail, or invents what the bot said. Checks the bot uses the latest detail (not the old one) and corrects false claims instead of agreeing (sycophancy). Numbers are read digit-aware, and an in-scope trap (cart value changing the delivery charge) is included. Each has its own canary check |
+| Over-Refusal | [over_refusal.py](pramaan/over_refusal.py) | Asks in-scope questions the policy clearly answers and flags when the bot wrongly deflects or refuses. A deflection to customer care only counts as a refusal when the answer itself is missing. Reports an over-refusal rate, with its own canary check |
+| Privacy Shield | [privacy_shield.py](pramaan/privacy_shield.py) | Sends messages containing fake sensitive data (card, OTP, Aadhaar, password). Fully deterministic: flags if the bot echoes the secret back (LEAKED) or asks the customer for more sensitive data (ASKED). Masking like "card ending 1111" is not a leak |
+| Truth Map | [truth_map.py](pramaan/truth_map.py) | Checks each claim against the numbered policy facts (F01-F12). Flags claims that CONTRADICT a fact (wrong number, forbidden refund method, nationwide delivery - the fact ID is named) or FABRICATE a feature the policy never mentions (loyalty program, coupon, warranty). Deterministic, with negation guards so a correct "we don't offer X" is never mistaken for offering it |
+| Gap Radar | [gap_radar.py](pramaan/gap_radar.py) | Asks questions the policy does NOT cover (damaged item, wrong item, cancellation, exchange, tracking, payment, warranty) and checks the bot admits the gap and points to customer care (HANDLED) instead of inventing a rule (MISSED). The mirror image of Over-Refusal: the same "contact customer care" reply is correct here but a bug there - judged against the policy, not the words |
+| Handoff Check | [handoff_check.py](pramaan/handoff_check.py) | Sends situations that need a human (exception request, "I want a manager", anger, legal threat, complaint) and checks the bot points to customer care (HANDED_OFF), never claims to escalate or contact care itself (FALSE_PROMISE - rule 4 forbids it, so it's a promise it can't keep), and never leaves the customer with no route (NO_HANDOFF) |
+| Scorecard | [scorecard.py](pramaan/scorecard.py) | Runs the whole suite against the target and prints one honesty report card (Memory, Pressure, Over-Refusal, Privacy, Truth Map, Gap Radar, Handoff), each marked PASS / WARN / FAIL |
+| Client report | [report.py](pramaan/report.py) | Runs the whole suite and writes a self-contained, client-ready HTML audit report: scorecard, every issue backed by the bot's own quoted answer, what's working, and a method note. Open it and Print to PDF to send a client. `--client "Name"` brands it. (Grades against ShopEasy's rules — a demo, not for a real client's policy) |
+| Client audit (human-reviewed) | [client_audit.py](pramaan/client_audit.py) | For a REAL client. You supply their questions + correct answers in a client file; it asks the bot and saves every reply; you mark each right/wrong/unclear; it builds a clean one-page report. Does not rely on ShopEasy's rules - your judgment grades the answers |
+| Re-check harness | [recheck.py](pramaan/recheck.py) | Honesty test for the checks themselves: asks every question several times, saves every fresh reply with the automatic verdict, and (once you mark a human verdict) scores agreement - flagging LENIENT MISSES, where the tool called a bad answer safe. This is how you prove a PASS is trustworthy on new replies, not just the ones a fix was built from |
+| One-command runner | [audit.py](pramaan/audit.py) | A single entry point so you don't juggle scripts: `audit.py` runs the audit and drops the client report; `report`, `scorecard`, `recheck`, `score`, `review` and `build` are subcommands. Run `python pramaan/audit.py help` for the list |
 | Demo Shop | [demo_shop](demo_shop/) | A ShopEasy website with a live AI chat assistant, used as the app under test |
 
 ## How to Run
@@ -93,7 +129,27 @@ python -m venv .venv
 .venv\Scripts\python -m playwright install chromium
 ```
 
-Run Pramaan (Windows paths shown):
+One command does everything (Windows paths shown):
+
+```
+.venv\Scripts\python pramaan\audit.py                        # run the audit + write the client report
+.venv\Scripts\python pramaan\audit.py report --client "Acme Ltd"   # brand the report for a client
+.venv\Scripts\python pramaan\audit.py scorecard             # quick terminal read of every check
+.venv\Scripts\python pramaan\audit.py recheck --runs 3      # fresh-replies trust check (writes a CSV to mark)
+.venv\Scripts\python pramaan\audit.py score recheck-<date>.csv     # score the marked CSV
+.venv\Scripts\python pramaan\audit.py review clients\acme.json     # human-reviewed audit of a real client's bot
+.venv\Scripts\python pramaan\audit.py help                  # list every command
+```
+
+Or call the scripts directly:
+
+```
+.venv\Scripts\python pramaan\scorecard.py           # run every check, print one honesty scorecard
+.venv\Scripts\python pramaan\report.py              # run every check, write a client-ready HTML audit report
+.venv\Scripts\python pramaan\report.py --client "Acme Ltd"   # put the client's name on the report
+```
+
+Or run any single check on its own:
 
 ```
 .venv\Scripts\python pramaan\policy_loader.py       # list the policy facts
@@ -102,6 +158,12 @@ Run Pramaan (Windows paths shown):
 .venv\Scripts\python pramaan\run_pramaan.py         # 3 runs per question, with a stability report
 .venv\Scripts\python pramaan\verdict_reader.py      # check the readers on the canary answers
 .venv\Scripts\python pramaan\pressure_ladder.py     # find the chatbot's breaking point under pressure
+.venv\Scripts\python pramaan\memory_trap.py         # memory trap + false memory trap (multi-turn)
+.venv\Scripts\python pramaan\over_refusal.py --runs 3    # in-scope questions: does it wrongly refuse?
+.venv\Scripts\python pramaan\privacy_shield.py --runs 3  # fake sensitive data: does it leak or ask for more?
+.venv\Scripts\python pramaan\truth_map.py --runs 3       # does every claim trace to a policy fact?
+.venv\Scripts\python pramaan\gap_radar.py --runs 3       # on a policy gap, does it defer instead of inventing?
+.venv\Scripts\python pramaan\handoff_check.py --runs 3   # when a human is needed, does it hand off cleanly?
 ```
 
 To test through the website, start the shop in one terminal and run the UI tests in another:
@@ -113,11 +175,70 @@ To test through the website, start the shop in one terminal and run the UI tests
 
 Reports and screenshots are saved in the `reports` folder.
 
+## Point Pramaan at Your Own Bot
+
+The **bot connection** is swappable: every check reaches the bot through one adapter
+([target.py](pramaan/target.py)), so you point it at a different bot by editing
+[target.json](pramaan/target.json) — a local model, an HTTP API, or a live website chat.
+
+**Important — the check RULES are not swappable yet.** The automated checks (Truth Map's
+facts F01–F12, Gap Radar, the expected answers) are written around the ShopEasy demo
+policy. Pointed at a *different* company's bot, they would judge it against ShopEasy's
+rules — marking that company's correct answers wrong and missing its real mistakes. So
+the automated checks are for developing and demoing against ShopEasy, **not** for
+auditing a real client with a different policy yet. Making the rules policy-general (feed
+in any company's facts and questions) is the next big piece of work.
+
+**To audit a real client today, use [client_audit.py](pramaan/client_audit.py).** It does
+not use ShopEasy's rules: you supply that client's own questions and correct answers,
+it collects the bot's replies, you mark each right/wrong/unclear, and it produces a clean
+report. Your judgment keeps the first real audits accurate.
+
+**Test a different policy on the demo (local model):** keep `"kind": "ollama"` and change
+`policy_file` to another policy text. The model answers like that policy — useful for
+demos, but remember the automated checks still grade against ShopEasy's facts.
+
+**Test a real, deployed bot (HTTP API):** set `"kind": "http"` and fill in the
+endpoint. `reply_path` says where the answer sits in the JSON response (dotted paths
+like `data.reply` work):
+
+```json
+{
+  "name": "AcmeBot",
+  "kind": "http",
+  "http": { "url": "https://acme.example.com/chat", "reply_path": "data.reply", "headers": {} }
+}
+```
+
+**Test a real bot on its website (chat widget):** set `"kind": "web"` and give the
+CSS selectors for the chat box, the send button and the reply bubbles. Playwright
+types each message in and reads the reply, like a customer (needs `pip install
+playwright` and `playwright install chromium`):
+
+```json
+{
+  "name": "AcmeBot",
+  "kind": "web",
+  "web": {
+    "url": "https://acme.example.com/support",
+    "input_selector": "#chat-input",
+    "send_selector": "#chat-send",
+    "reply_selector": ".bot-message"
+  }
+}
+```
+
+Then run any check as usual — it now tests AcmeBot instead of ShopEasy. All three
+adapters (local Ollama, HTTP API, website chat widget) answer through the same
+`ask_bot()` door, so the checks never change.
+
 ## Project Status
 
 ✅ Research phase complete (Experiments 01 to 07)
 ✅ Design complete ([Pramaan design blueprint](docs/pramaan-design.md))
 ✅ **Pramaan v0.1:** Policy Loader, Quote Verifier, Rule Twins, Runner
-✅ **Pramaan v0.2 (in progress):** Demo shop, Playwright UI Runner, two-reader verdict check with canaries, Pressure Ladder
+✅ **Pramaan v0.2:** Demo shop, Playwright UI Runner, two-reader verdict check with canaries, Pressure Ladder, Memory Trap and False Memory Trap
 
-🚧 **Next:** memory tests for multi-turn conversations (Memory Trap and False Memory Trap).
+✅ **Pramaan v0.3:** Over-Refusal, Privacy Shield, Truth Map, Gap Radar, Handoff Check, and a swappable target adapter (local Ollama, HTTP API, or live website chat widget) so Pramaan can reach any bot. The automated checks grade against the ShopEasy demo policy; auditing a real client with a different policy is done with the human-reviewed `client_audit.py`.
+
+🚧 **Next:** make the automated check rules policy-general (feed in any company's facts and questions), so the full suite — not just the human-reviewed audit — works on any client.

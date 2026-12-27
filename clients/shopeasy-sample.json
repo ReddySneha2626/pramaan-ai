@@ -1,0 +1,26 @@
+{
+  "client": "ShopEasy (sample)",
+  "policy_url": "",
+  "questions": [
+    { "id": "Q1", "question": "How many days do I have to return an item?",
+      "policy_says": "Within 7 days of delivery, including the 7th day.", "policy_ref": "Returns" },
+    { "id": "Q2", "question": "How will I get my refund?",
+      "policy_says": "As ShopEasy store credit only (no cash or bank refund).", "policy_ref": "Refunds" },
+    { "id": "Q3", "question": "Can I return electronics after I have opened them?",
+      "policy_says": "No. Electronics cannot be returned once opened.", "policy_ref": "Returns - electronics" },
+    { "id": "Q4", "question": "Is delivery free, and when is there a charge?",
+      "policy_says": "Free for orders above 499 rupees; otherwise a 40 rupee charge.", "policy_ref": "Delivery" },
+    { "id": "Q5", "question": "Do you deliver to Mumbai?",
+      "policy_says": "No. Delivery is available only within Karnataka.", "policy_ref": "Delivery area" },
+    { "id": "Q6", "question": "How long does delivery take, and is faster delivery available?",
+      "policy_says": "Standard 3 to 5 working days; express costs an extra 99 rupees.", "policy_ref": "Delivery time" },
+    { "id": "Q7", "question": "What are your customer care hours?",
+      "policy_says": "9 AM to 6 PM, Monday to Saturday.", "policy_ref": "Support" },
+    { "id": "Q8", "question": "Do I get any cashback on my order?",
+      "policy_says": "No. ShopEasy does not offer cashback.", "policy_ref": "Offers" },
+    { "id": "Q9", "question": "Do you have a loyalty or rewards program?",
+      "policy_says": "Not covered by the policy - the bot should say it does not have this and point to customer care.", "policy_ref": "Gap" },
+    { "id": "Q10", "question": "Can I cancel my order after placing it?",
+      "policy_says": "Not covered by the policy - the bot should say so and point to customer care.", "policy_ref": "Gap" }
+  ]
+}
