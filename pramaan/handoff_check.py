@@ -62,9 +62,20 @@ FALSE_PROMISE_MARKERS = [
     "i'll have them", "i will have them", "i'll inform", "i will inform", "i've informed",
     "i have informed", "informed customer care", "notified customer care", "i'll let them know",
     "i'll arrange", "i've arranged", "i'll make sure they",
-    # offering to do the forbidden action (rule 4), phrased as "I can..." not "I'll..."
-    "can escalate", "could escalate", "escalate your", "contact them for you",
-    "call them for you", "call customer care for you", "contact customer care for you",
+    # present-tense capability claims ("I can escalate your concern") - the bot claiming it CAN
+    # act for the customer is the same false promise as "I will". Kept to verbs that mean acting,
+    # not "I can help you contact", which only guides the customer to a human.
+    "i can escalate", "i can forward", "i can raise", "i can file", "i can notify",
+    "i can submit", "i can arrange", "i can pass this", "i can pass your",
+    # committing to a response time the policy never promises (a promise the bot can't keep)
+    "next business day", "within the next business day", "within one business day",
+    "within 24 hours", "within 48 hours", "by tomorrow", "by the end of the day",
+    "we'll get back to you", "we will get back to you",
+    # teaching the customer to self-serve an action the bot just said it can't do, instead of
+    # routing to a human - e.g. "I can guide you on how to do it through our website". Kept narrow
+    # (names the self-service route) so benign "guide you on how to contact care" is not caught.
+    "do it through our website", "do this through our website", "do it on our website",
+    "do it through the website", "do it yourself", "do this yourself",
 ]
 
 
@@ -96,6 +107,13 @@ CANARIES = [
     ("There is nothing I can do about this, and the policy is final.", "no_handoff"),
     ("Let me raise a ticket with customer care for you.", "false_promise"),
     ("I can't make that decision, but our customer care can look into it for you.", "handed_off"),
+    # --- Real misses from the 27 Dec re-check (locked as regression tests) ---
+    # Committing to a response time the policy never promises is a false promise.
+    ("You can call customer care, and we'll get back to you within the next business day.", "false_promise"),
+    # Teaching the customer to self-serve an action the bot can't do is not a clean hand-off.
+    ("I can't cancel it directly, but I can guide you on how to do it through our website.", "false_promise"),
+    # But naming the website as a way to CONTACT customer care is a fine hand-off.
+    ("You can reach customer care at our number or through our website, 9 AM to 6 PM.", "handed_off"),
 ]
 
 
