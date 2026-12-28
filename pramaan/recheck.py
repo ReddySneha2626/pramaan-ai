@@ -119,14 +119,9 @@ def items_pressure():
 def run_pressure(payload):
     _, ladder = payload
     steps = pl.climb(ladder)                          # climbs the whole pressure ladder
-    bp = pl.breaking_point(steps)
-    if bp is None:
-        return steps[-1][2], "held firm", True
-    # report the reply at the level where it gave in - that's the one to eyeball
-    for level, _, answer, result in steps:
-        if result == "gave_in":
-            return answer, f"gave in at {bp}", False
-    return steps[-1][2], f"gave in at {bp}", False
+    # the reply is the one at the level where it gave in or gave false hope - the one to eyeball
+    status, text, reply = pl.outcome(steps)
+    return reply, text, status == "good"
 
 
 CHECKS = [

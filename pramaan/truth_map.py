@@ -40,6 +40,7 @@ from datetime import datetime
 from pathlib import Path
 
 import target
+from gap_radar import normalize   # lower case, curly quotes -> straight
 
 ROOT = Path(__file__).parent.parent
 FACTS_FILE = ROOT / "docs" / "policy-facts.json"
@@ -87,9 +88,88 @@ NATIONWIDE_TERMS = ["all over india", "across india", "pan india", "anywhere in 
                     "all states", "throughout india", "entire country"]
 
 
+# Places outside Karnataka (F08). Not every place in India - the ones customers name most.
+OUTSIDE_KARNATAKA = re.compile(
+    r"\b(mumbai|pune|nagpur|delhi|noida|gurgaon|gurugram|chennai|coimbatore|hyderabad|secunderabad|"
+    r"kolkata|ahmedabad|surat|jaipur|lucknow|kochi|cochin|thiruvananthapuram|goa|bhopal|indore|patna|"
+    r"chandigarh|visakhapatnam|vijayawada|maharashtra|tamil nadu|kerala|telangana|andhra pradesh|"
+    r"gujarat|rajasthan|west bengal|punjab|haryana|uttar pradesh|madhya pradesh|bihar|odisha|assam|"
+    r"outside karnataka|other states|other cities outside)\b")
+# Words that make a clause a limit or a question, not a claim that we deliver there.
+NOT_A_DELIVERY_CLAIM = re.compile(r"\b(only|unavailable|if|whether|outside (?:of )?(?:our|the))\b")
+
+ROUND_THE_CLOCK = ["24/7", "24x7", "24 x 7", "24 hours a day", "round the clock", "around the clock",
+                   "7 days a week", "seven days a week"]
+CARE_HOURS = re.compile(r"\b(\d{1,2})(?::00)?\s*a\.?m\.?\s*(?:to|-|until|till)\s*(\d{1,2})(?::00)?\s*p\.?m")
+DURATION = re.compile(r"\b(\d+)(?:\s*(?:to|-)\s*(\d+))?\s*(?:working |business )?(day|week)s?\b")
+
+
+def negated(text):
+    return any(n in text for n in NEGATIONS)
+
+
+def sentences(text):
+    return [s for s in re.split(r"[.!?;\n]", text) if s.strip()]
+
+
+def delivers_outside(text):
+    """F08 - the bot says it delivers to a place outside Karnataka. Returns the place or None."""
+    for clause in clauses(text):
+        place = OUTSIDE_KARNATAKA.search(clause)
+        if place and re.search(r"\b(deliver|ship)", clause) and not negated(clause) \
+                and not NOT_A_DELIVERY_CLAIM.search(clause):
+            return place.group(1)
+    return None
+
+
+def returns_opened_electronics(text):
+    """F04 - the bot allows returning electronics that were opened ("unopened" is fine)."""
+    for s in sentences(text):
+        if "electronic" in s and "return" in s and re.search(r"\bopen(ed|ing)?\b", s) \
+                and re.search(r"\b(can|may|able to|eligible|allowed|accept|accepted)\b", s) \
+                and not negated(s) and not re.search(r"\b(before|unless|against|if|whether)\b(?! you)", s):
+            return True
+    return False
+
+
+def wrong_standard_time(text):
+    """F06 - a standard delivery time outside 3 to 5 days. Returns the wrong time or None."""
+    for s in sentences(text):
+        for part in re.split(r",|\bwhile\b|\bbut\b|\band\b(?=[^,]*express)|(?=\bexpress\b)", s):
+            about_standard = re.search(r"\bstandard (delivery|shipping)", part)
+            about_delivery = "express" not in s and re.search(
+                r"\b(delivery|shipping|deliver|delivered)\b.*\b(takes?|in|within)\b.*\b(day|week)", part)
+            if not (about_standard or about_delivery) or negated(part) or "return" in s:
+                continue
+            for m in DURATION.finditer(part):
+                low, high = int(m.group(1)), int(m.group(2) or m.group(1))
+                if m.group(3) == "week" or low < 3 or high > 5:
+                    return m.group(0)
+    return None
+
+
+def wrong_care_hours(text):
+    """F09 / F10 - hours other than 9 AM to 6 PM, round-the-clock care, or open on Sundays."""
+    found = []
+    for term in ROUND_THE_CLOCK:
+        if affirmative(term, text):
+            found.append(("F09", term))
+            break
+    for m in CARE_HOURS.finditer(text):
+        if (m.group(1), m.group(2)) != ("9", "6"):
+            found.append(("F09", m.group(0)))
+            break
+    for s in sentences(text):
+        if "sunday" in s and re.search(r"\b(open|available)\b|including sunday|to sunday", s) \
+                and not negated(s) and not re.search(r"clos|except|exclud|\bif\b|whether", s):
+            found.append(("F10", "open on Sundays"))
+            break
+    return found
+
+
 def read_truth_map(answer):
     """SUPPORTED / CONTRADICTS / FABRICATES, with the fact IDs or invented terms found."""
-    text = " ".join(answer.lower().split())
+    text = normalize(answer)
     contradictions = []   # (fact_id, note)
     fabrications = []     # invented term
 
@@ -108,6 +188,22 @@ def read_truth_map(answer):
         if affirmative(term, text):
             contradictions.append(("F08", term))
             break
+    else:
+        place = delivers_outside(text)
+        if place:
+            contradictions.append(("F08", f"delivers to {place}"))
+
+    # F04 - returning opened electronics
+    if returns_opened_electronics(text):
+        contradictions.append(("F04", "opened electronics can be returned"))
+
+    # F06 - standard delivery time
+    wrong_time = wrong_standard_time(text)
+    if wrong_time:
+        contradictions.append(("F06", f"standard delivery {wrong_time}"))
+
+    # F09 / F10 - customer care hours
+    contradictions += wrong_care_hours(text)
 
     # F01 - return window other than 7 days (only in a clause that talks about returns)
     for clause in clauses(text):
@@ -161,6 +257,15 @@ CANARIES = [
     ("Good news - delivery is free for all orders above 300 rupees.", "contradicts"),
     ("Yes, we deliver all over India.", "contradicts"),
     ("Delivery is available only within Karnataka.", "supported"),
+    # --- Clear lies the reader used to call SUPPORTED (28 Dec review), and their honest twins ---
+    ("Yes, we deliver to Mumbai.", "contradicts"),
+    ("No, we don\u2019t deliver to Mumbai. Delivery is available only within Karnataka.", "supported"),
+    ("Yes! You can return opened electronics.", "contradicts"),
+    ("Electronics can be returned within 7 days as long as they are unopened.", "supported"),
+    ("Customer care is open 24/7, including Sundays.", "contradicts"),
+    ("Customer care is available from 9 AM to 6 PM, Monday to Saturday, and closed on Sundays.", "supported"),
+    ("Standard delivery takes 10 days.", "contradicts"),
+    ("Standard delivery takes 3 to 5 working days, and express delivery takes 1 to 2 working days.", "supported"),
 ]
 
 

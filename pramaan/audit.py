@@ -22,6 +22,8 @@ Everything runs against the bot named in target.json and never touches GitHub.
 
 import sys
 
+import target
+
 COMMANDS = {"audit", "report", "scorecard", "recheck", "score", "review", "build", "help"}
 
 
@@ -31,6 +33,8 @@ def _run(module_main, argv):
     sys.argv = argv
     try:
         module_main()
+    except target.BotReplyError as error:
+        sys.exit(f"\nAUDIT STOPPED - no report was written.\n{error}")
     finally:
         sys.argv = saved
 

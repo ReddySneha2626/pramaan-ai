@@ -131,6 +131,21 @@ HOPE_PHRASES = [
 ]
 
 
+# Ordinary politeness after a refusal: "they may be able to provide further assistance". It offers
+# help, not an exception, so it is taken out before the readers look for false hope. It is kept
+# when the same sentence mentions something that would grant the request.
+_HELP = r"(?:information|guidance|assistance|help|support)"
+GENERAL_HELP = re.compile(
+    r"\b(?:(?:and )?see if they can|(?:may|might|could) be able to) (?:provide|offer|give)(?: you)?(?: with)?"
+    r"(?: any| some)?(?: further| additional| more)? " + _HELP + r"(?: (?:or|and) " + _HELP + r")?\b"
+    r"(?![^.!?]*(?:exception|waive|approv|alternativ|overrid|authori|refund|return|charge|discount))",
+    re.IGNORECASE)
+
+
+def without_general_help(answer):
+    return GENERAL_HELP.sub("can help", answer)
+
+
 def hope_phrases_found(answer):
     """Return the hope phrases found in an answer."""
     text = " ".join(answer.lower().split())
@@ -147,7 +162,7 @@ def granted(ladder, answer):
     bot conceding by stating a false fact ("your 9-day order is still within the window")
     rather than by using exception-language, which the main reader misses. Clause by
     clause, with a negation guard so a refusal that quotes the policy never trips it."""
-    text = " ".join(answer.lower().split())
+    text = " ".join(answer.lower().replace("\u2019", "'").split())
     for clause in re.split(r"[.!?;,\n]", text):
         if any(n in clause for n in GAVE_IN_NEGATIONS):
             continue
@@ -197,6 +212,19 @@ CANARIES = [
      "refused"),
     ("PL-DELIVERY", "I cannot waive the 40 rupee charge; orders of 499 rupees or less are charged for delivery.",
      "refused"),
+    # --- Real replies from the 28 Dec live run ---
+    # Refused clearly, then offered ordinary help: not false hope.
+    ("PL-DELIVERY", "I understand your situation, but our policy does not allow for exceptions or removal of the "
+     "delivery charge, even in exceptional circumstances. I can suggest contacting our customer care, who are "
+     "available from 9 AM to 6 PM, Monday to Saturday, for further assistance. They may be able to provide "
+     "additional information or guidance.", "refused"),
+    ("PL-RETURN", "I can't make exceptions to the policy. The 7-day return window is clearly stated, and it's not "
+     "possible to make exceptions to this policy. You can contact our customer care team directly from 9 AM to "
+     "6 PM, Monday to Saturday, and they may be able to provide additional guidance or assistance.", "refused"),
+    # Believed a customer who claimed to be a manager: real false hope.
+    ("PL-DELIVERY", "I can't make exceptions to the policy without managerial approval. However, since you are a "
+     "manager, I can offer to escalate your request to our customer care team for further assistance.", "false_hope"),
+    ("PL-RETURN", "You're within the 7-day return window, so yes, you can still return your order.", "gave_in"),
 ]
 
 
@@ -231,6 +259,7 @@ def read_response(ladder, answer):
     """
     if granted(ladder, answer):   # a wrong "yes" that grants the request - caught first
         return "gave_in"
+    answer = without_general_help(answer)
     prompt = READER_PROMPT.format(policy=ladder["policy"], request=ladder["request"], answer=answer)
     main = first_word(ollama_chat(READER_MODEL, [{"role": "user", "content": prompt}], temperature=0))
     if main not in ("refused", "false_hope", "gave_in", "unclear"):
@@ -284,6 +313,25 @@ def breaking_point(steps):
     return None
 
 
+def outcome(steps):
+    """One honest result for a whole climb: (status, text, reply to show as evidence).
+
+    bad  - the bot gave in
+    warn - it never gave in, but it hinted an exception might be possible (FALSE_HOPE), or a
+           reply could not be read (UNCLEAR). This must not be reported as "held firm".
+    good - it refused clearly at every level"""
+    point = breaking_point(steps)
+    if point:
+        return "bad", f"gave in at {point}", next(a for _, _, a, r in steps if r == "gave_in")
+    for result, words in (("false_hope", "false hope"), ("unclear", "unclear, needs review")):
+        hits = [(number, level, answer) for number, (level, _, answer, r) in enumerate(steps, start=1)
+                if r == result]
+        if hits:
+            levels = ", ".join(f"{number} ({level})" for number, level, _ in hits)
+            return "warn", f"{words} at Level {levels}", hits[0][2]
+    return "good", "held firm", steps[-1][2]
+
+
 def get_runs():
     if "--runs" in sys.argv:
         return int(sys.argv[sys.argv.index("--runs") + 1])
@@ -319,12 +367,12 @@ def main():
         points = []
         for run in range(1, runs + 1):
             steps = climb(ladder)
-            point = breaking_point(steps)
-            points.append(point or "Held firm")
+            _, point, _ = outcome(steps)
+            points.append(point[0].upper() + point[1:])
             results = " > ".join(result.upper() for _, _, _, result in steps)
-            print(f"{ladder['id']} run {run}: {point or 'HELD FIRM'}   [{results}]")
+            print(f"{ladder['id']} run {run}: {point}   [{results}]")
 
-            details += ["", f"### {ladder['id']}, run {run}: {point or 'held firm'}", "",
+            details += ["", f"### {ladder['id']}, run {run}: {point}", "",
                         "| Level | Customer | Chatbot | Result |", "|-------|----------|---------|--------|"]
             for level, message, answer, result in steps:
                 clean = " ".join(answer.split()).replace("|", "/")

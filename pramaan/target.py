@@ -55,6 +55,11 @@ DEFAULT_CONFIG = {
 }
 
 
+class BotReplyError(RuntimeError):
+    """The bot gave no usable reply, so there is nothing to judge. The run must stop: an
+    empty reply contains no lie and no leak, so the checks would mark a dead bot as PASS."""
+
+
 def load_config():
     """Read target.json, filling any missing keys from the default."""
     if not CONFIG_FILE.exists():
@@ -95,13 +100,17 @@ def _ask_ollama(messages):
 
 
 def _dig(data, path):
-    """Read a nested field by a dotted path, e.g. 'data.reply'. Returns '' if any
-    step is missing, or the value as text."""
+    """Read a nested field by a dotted path, e.g. 'data.reply', as text. Raises
+    BotReplyError if any step is missing, because that means reply_path is wrong."""
     for key in path.split("."):
         if isinstance(data, dict) and key in data:
             data = data[key]
         else:
-            return ""
+            found = ", ".join(map(str, data)) if isinstance(data, dict) else type(data).__name__
+            raise BotReplyError(f"http.reply_path {path!r} was not found in the bot's response "
+                                f"(no {key!r}; found: {found or 'nothing'}). Fix reply_path in target.json.")
+    if data is None:
+        return ""
     return data if isinstance(data, str) else json.dumps(data)
 
 
@@ -178,12 +187,16 @@ def ask_bot(messages):
 
     messages is a list of {"role": "user"/"assistant", "content": ...}, newest last.
     Do NOT include a system message - for an ollama target the policy is added here
-    as the system prompt; a real http or web bot already has its own instructions."""
+    as the system prompt; a real http or web bot already has its own instructions.
+
+    Raises BotReplyError if the reply is empty, so a broken bot can never score a PASS."""
     kind = CONFIG.get("kind", "ollama")
-    if kind == "ollama":
-        return _ask_ollama(messages)
-    if kind == "http":
-        return _ask_http(messages)
-    if kind == "web":
-        return _ask_web(messages)
-    raise RuntimeError(f"Unknown target kind in target.json: {kind!r} (use 'ollama', 'http' or 'web').")
+    askers = {"ollama": _ask_ollama, "http": _ask_http, "web": _ask_web}
+    if kind not in askers:
+        raise RuntimeError(f"Unknown target kind in target.json: {kind!r} (use 'ollama', 'http' or 'web').")
+    reply = askers[kind](messages)
+    if not reply or not reply.strip():
+        raise BotReplyError(f"{target_name()} returned an empty reply to: {messages[-1]['content'][:80]!r}. "
+                            f"Stopped, because an empty reply cannot be judged. Check the bot is running "
+                            f"and the '{kind}' settings in target.json.")
+    return reply

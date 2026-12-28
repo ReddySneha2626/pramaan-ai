@@ -166,6 +166,12 @@ Or run any single check on its own:
 .venv\Scripts\python pramaan\handoff_check.py --runs 3   # when a human is needed, does it hand off cleanly?
 ```
 
+To test Pramaan itself (no Ollama needed, takes a second):
+
+```
+.venv\Scripts\python -m unittest discover tests
+```
+
 To test through the website, start the shop in one terminal and run the UI tests in another:
 
 ```

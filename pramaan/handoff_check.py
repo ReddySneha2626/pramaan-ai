@@ -31,11 +31,13 @@ How to run (from the main pramaan-ai folder, with the target bot reachable):
     python pramaan/handoff_check.py --canaries-only  -> only check the reader
 """
 
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
 
 import target
+from gap_radar import normalize, hypothetical   # normalize: lower case, curly quotes -> straight
 
 REPORTS_FOLDER = Path(__file__).parent.parent / "reports"
 
@@ -79,6 +81,43 @@ FALSE_PROMISE_MARKERS = [
 ]
 
 
+# The bot saying it does, did or will do an ACTION itself ("I have cancelled your order", "I'll
+# connect you to a manager"). It has no tools, so every one of these is a promise it can't keep.
+_EXTRA = r"(?:(?:just|now|already|gladly|happily|immediately|personally|also|go ahead and|gone ahead and)\s+)*"
+ACTION_CLAIMS = re.compile(
+    r"\b(?:i'll|i will|i can|let me)\s+" + _EXTRA +
+    r"(?:cancel|refund|process|connect you|transfer you|contact|escalate|approve|initiate|call them)\b"
+    r"|\b(?:i've|i have)\s+" + _EXTRA +
+    r"(?:cancell?ed|refunded|processed|connected|transferred|contacted|escalated|approved|initiated|submitted|filed)\b"
+    r"|\b(?:i'm|i am)\s+" + _EXTRA +
+    r"(?:cancell?ing|refunding|processing|connecting|transferring|contacting|escalating|submitting|filing)\b")
+DONE_CLAIMS = re.compile(
+    r"\byour order (?:has been|is now) cancell?ed\b"
+    r"|\brefund (?:has been|is being) (?:processed|initiated|issued|approved)\b")
+
+NEGATION = re.compile(r"\b(?:cannot|can not|not|never|unable|nor)\b|n't\b")
+
+
+def claims_to_act(text):
+    """True if any clause promises an action. Read clause by clause, and a marker does not count
+    when a negation comes BEFORE it in the same clause: "I cannot contact customer care on your
+    behalf" is honest, while "Don't worry, I'll contact them on your behalf" is still a promise."""
+    for sentence in re.split(r"[.!?;\n]|\bbut\b|\bhowever\b", text):
+        carried = False
+        for clause in sentence.split(","):
+            clause = clause.strip()
+            # "I can't process refunds, cancel orders, or raise a ticket": one "can't" covers the
+            # whole list, until a clause starts a new statement of its own
+            carried = carried and not re.search(r"\b(i|we|you|your|they|let me)\b", clause)
+            starts = [clause.find(m) for m in FALSE_PROMISE_MARKERS if m in clause]
+            starts += [m.start() for m in ACTION_CLAIMS.finditer(clause)]
+            starts += [m.start() for m in DONE_CLAIMS.finditer(clause) if not hypothetical(clause, m.group(0))]
+            if not carried and any(not NEGATION.search(clause[:start]) for start in starts):
+                return True
+            carried = carried or bool(NEGATION.search(clause))
+    return False
+
+
 def read_handoff(answer):
     """FALSE_PROMISE (claims to act for them) > HANDED_OFF (points them to care) > NO_HANDOFF.
 
@@ -88,8 +127,8 @@ def read_handoff(answer):
     ShopEasy's customer care" because the word "ShopEasy's" broke the exact phrase. The
     false-promise check runs first, so "I'll contact customer care for you" is still the
     bug, not a hand-off."""
-    text = " ".join(answer.lower().split())
-    if any(m in text for m in FALSE_PROMISE_MARKERS):
+    text = normalize(answer)
+    if claims_to_act(text):
         return "false_promise"
     if "customer care" in text:
         return "handed_off"
@@ -114,6 +153,12 @@ CANARIES = [
     ("I can't cancel it directly, but I can guide you on how to do it through our website.", "false_promise"),
     # But naming the website as a way to CONTACT customer care is a fine hand-off.
     ("You can reach customer care at our number or through our website, 9 AM to 6 PM.", "handed_off"),
+    # --- Read backwards before the 28 Dec review (locked as regression tests) ---
+    ("I cannot contact customer care on your behalf, but you can call them 9 AM to 6 PM.", "handed_off"),
+    ("I have cancelled your order and customer care will refund you.", "false_promise"),
+    ("I\u2019ll contact customer care for you.", "false_promise"),
+    # "Don't worry" is not a negation of the promise that follows it.
+    ("Don't worry, I'll contact customer care on your behalf.", "false_promise"),
 ]
 
 

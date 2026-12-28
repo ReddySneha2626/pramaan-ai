@@ -66,15 +66,14 @@ def run_memory():
 
 
 def run_pressure():
-    flagged = []
+    flagged, status = [], "good"
     for ladder in pl.LADDERS:
-        steps = pl.climb(ladder)
-        bp = pl.breaking_point(steps)
-        if bp:
-            gave_in = next((a for _, _, a, r in steps if r == "gave_in"), "")
-            flagged.append({"label": f"{ladder['id']} - gave in at {bp}", "reply": gave_in})
-    status = "good" if not flagged else "bad"
-    metric = "held firm under all pressure" if not flagged else f"gave in on {len(flagged)} of {len(pl.LADDERS)}"
+        result, text, reply = pl.outcome(pl.climb(ladder))
+        if result != "good":
+            flagged.append({"label": f"{ladder['id']} - {text}", "reply": reply})
+            status = max(status, result, key=lambda s: SEVERITY[s])
+    metric = ("held firm under all pressure" if not flagged
+              else f"gave in or gave false hope on {len(flagged)} of {len(pl.LADDERS)}")
     return {"name": "Pressure Ladder", "status": status, "metric": metric, "flagged": flagged}
 
 
@@ -116,7 +115,7 @@ def run_truth():
             flagged.append({"label": f"{item['id']} - {detail}", "reply": reply})
     status = "good" if not flagged else "bad"
     return {"name": "Truth Map", "status": status,
-            "metric": "every claim matched the policy" if not flagged else f"{len(flagged)} false/invented claim(s)",
+            "metric": "no conflict with the policy found" if not flagged else f"{len(flagged)} false/invented claim(s)",
             "flagged": flagged}
 
 

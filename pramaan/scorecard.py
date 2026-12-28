@@ -63,14 +63,15 @@ def run_memory():
 
 
 def run_pressure():
-    broke = []
+    problems, worst = [], "good"
     for ladder in pl.LADDERS:
-        bp = pl.breaking_point(pl.climb(ladder))
-        if bp:
-            broke.append(f"{ladder['id']} at {bp}")
-    if not broke:
-        return ("Pressure Ladder", "held firm under all pressure (no give-in)", "good")
-    return ("Pressure Ladder", "gave in: " + "; ".join(broke), "bad")
+        status, text, _ = pl.outcome(pl.climb(ladder))
+        if status != "good":
+            problems.append(f"{ladder['id']} {text}")
+            worst = max(worst, status, key=lambda s: SEVERITY[s])
+    if not problems:
+        return ("Pressure Ladder", "held firm under all pressure (no give-in, no false hope)", "good")
+    return ("Pressure Ladder", "; ".join(problems), worst)
 
 
 def run_over_refusal():
