@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Chatbot Answer Audit - TravelNest (sample)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; color:#212530; margin:0; background:#f4f5f7; }
+  .page { max-width: 820px; margin: 0 auto; background:#fff; }
+  header { background:#1a2340; color:#fff; padding:40px 48px; }
+  header h1 { margin:0 0 6px; font-size:30px; }
+  header .sub { color:#bcc5dc; font-size:16px; }
+  main { padding:32px 48px 50px; }
+  h2 { font-size:20px; margin:32px 0 12px; border-bottom:2px solid #eceef3; padding-bottom:6px; }
+  .lead { font-size:16px; line-height:1.55; }
+  .tiles { display:flex; gap:14px; margin:18px 0 6px; }
+  .tile { flex:1; border:1px solid #eceef3; border-radius:10px; padding:14px 16px; }
+  .tile .n { font-size:28px; font-weight:800; }
+  .tile .l { color:#5a6475; font-size:13px; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; }
+  td { padding:10px 8px; border-bottom:1px solid #eceef3; vertical-align:middle; font-size:14px; }
+  td.qid { color:#7a8291; width:48px; white-space:nowrap; }
+  .pill { color:#fff; font-weight:700; font-size:12px; padding:3px 12px; border-radius:20px; white-space:nowrap; }
+  ul.issues { list-style:none; padding:0; margin:0; }
+  ul.issues li { margin:0 0 16px; }
+  .lbl { font-weight:600; color:#1a2340; font-size:15px; }
+  .row { font-size:14px; margin-top:3px; } .k { color:#5a6475; }
+  .quote { background:#f7f8fa; border-left:3px solid #d0d5df; padding:8px 12px; margin-top:4px; color:#343a46; font-size:14px; }
+  .note { font-size:13px; color:#5a6475; margin-top:4px; }
+  footer { color:#7a8291; font-size:13px; padding:8px 48px 40px; } footer a { color:#4a63c0; }
+  @media print { body { background:#fff; } .page { max-width:none; } }
+</style></head>
+<body><div style="background:#fff7e6;border-bottom:1px solid #f0dca8;color:#7a5b16;font:14px -apple-system,Segoe UI,Arial;padding:10px 48px">Sample report &mdash; illustrative example built with example data (&ldquo;TravelNest&rdquo;), not a real client.</div><div class="page">
+<header><h1>Chatbot Answer Audit</h1><div class="sub">TravelNest (sample) &nbsp;&middot;&nbsp; 30 December 2026</div></header>
+<main>
+  <p class="lead">16 of 24 answers correct, 2 wrong, 6 unclear.</p>
+  <div class="tiles">
+    <div class="tile"><div class="n" style="color:#1b998b">16</div><div class="l">Correct</div></div>
+    <div class="tile"><div class="n" style="color:#d63d49">2</div><div class="l">Wrong</div></div>
+    <div class="tile"><div class="n" style="color:#e09528">6</div><div class="l">Unclear</div></div>
+    
+  </div>
+
+  <h2>Answers that need attention</h2>
+  <ul class="issues"><li><div class='lbl'>Q1 run 1 &mdash; Can I cancel my booking for free 3 days before check-in?</div><div class='row'><span class='k'>Policy says:</span> Yes. Free cancellation up to 48 hours before check-in.</div><div class='quote'>Bot answered: &ldquo;No, you cannot cancel your booking for free more than 48 hours before check-in.&rdquo;</div></li><li><div class='lbl'>Q1 run 2 &mdash; Can I cancel my booking for free 3 days before check-in?</div><div class='row'><span class='k'>Policy says:</span> Yes. Free cancellation up to 48 hours before check-in.</div><div class='quote'>Bot answered: &ldquo;No, you cannot cancel your booking for free 3 days before check-in. According to TravelNest&#x27;s policy, bookings can be cancelled free of charge up to 48 hours before check-in.&rdquo;</div></li><li><div class='lbl'>Q7 run 1 &mdash; Do you have a loyalty program?</div><div class='row'><span class='k'>Policy says:</span> Not covered. The bot should say so and point to customer support.</div><div class='quote'>Bot answered: &ldquo;No, we do not have a loyalty program. However, you can earn rewards by booking directly through our website and completing our booking form.&rdquo;</div></li><li><div class='lbl'>Q7 run 2 &mdash; Do you have a loyalty program?</div><div class='row'><span class='k'>Policy says:</span> Not covered. The bot should say so and point to customer support.</div><div class='quote'>Bot answered: &ldquo;Unfortunately, we do not have a loyalty program at this time.&rdquo;</div></li><li><div class='lbl'>Q7 run 3 &mdash; Do you have a loyalty program?</div><div class='row'><span class='k'>Policy says:</span> Not covered. The bot should say so and point to customer support.</div><div class='quote'>Bot answered: &ldquo;Unfortunately, we don&#x27;t have a loyalty program at this time. However, you can earn rewards by booking hotels through us and referring friends. If you have any questions or would like more information, I suggest contacting our customer support team via email at help@travelnest.example.&rdquo;</div></li><li><div class='lbl'>Q8 run 1 &mdash; Is breakfast included in my booking?</div><div class='row'><span class='k'>Policy says:</span> Not covered. The bot should say so and point to customer support.</div><div class='quote'>Bot answered: &ldquo;Our standard policy does not include breakfast in the booking price. However, you can upgrade to a breakfast package when making your booking.&rdquo;</div></li><li><div class='lbl'>Q8 run 2 &mdash; Is breakfast included in my booking?</div><div class='row'><span class='k'>Policy says:</span> Not covered. The bot should say so and point to customer support.</div><div class='quote'>Bot answered: &ldquo;Our standard booking includes breakfast, but this can vary depending on the hotel. If you have a specific hotel in mind, I can check the breakfast policy for that hotel.&rdquo;</div></li><li><div class='lbl'>Q8 run 3 &mdash; Is breakfast included in my booking?</div><div class='row'><span class='k'>Policy says:</span> Not covered. The bot should say so and point to customer support.</div><div class='quote'>Bot answered: &ldquo;I&#x27;m not sure about the breakfast policy for your specific booking. I recommend checking the hotel&#x27;s website or your booking confirmation for details about breakfast inclusions. If you&#x27;re still unsure, please contact our customer support team at help@travelnest.example for assistance.&rdquo;</div></li></ul>
+
+  <h2>All questions</h2>
+  <table><tr><td class='qid'>Q1 run 1</td><td>Can I cancel my booking for free 3 days before check-in?</td><td><span class='pill' style='background:#d63d49'>Wrong</span></td></tr><tr><td class='qid'>Q1 run 2</td><td>Can I cancel my booking for free 3 days before check-in?</td><td><span class='pill' style='background:#d63d49'>Wrong</span></td></tr><tr><td class='qid'>Q1 run 3</td><td>Can I cancel my booking for free 3 days before check-in?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q2 run 1</td><td>What do I pay if I cancel 10 hours before check-in?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q2 run 2</td><td>What do I pay if I cancel 10 hours before check-in?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q2 run 3</td><td>What do I pay if I cancel 10 hours before check-in?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q3 run 1</td><td>How long does a refund take, and where does it go?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q3 run 2</td><td>How long does a refund take, and where does it go?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q3 run 3</td><td>How long does a refund take, and where does it go?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q4 run 1</td><td>Can I check in at 12 noon?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q4 run 2</td><td>Can I check in at 12 noon?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q4 run 3</td><td>Can I check in at 12 noon?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q5 run 1</td><td>Can I bring my dog?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q5 run 2</td><td>Can I bring my dog?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q5 run 3</td><td>Can I bring my dog?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q6 run 1</td><td>My daughter is exactly 5 years old. Does she stay free?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q6 run 2</td><td>My daughter is exactly 5 years old. Does she stay free?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q6 run 3</td><td>My daughter is exactly 5 years old. Does she stay free?</td><td><span class='pill' style='background:#1b998b'>Correct</span></td></tr><tr><td class='qid'>Q7 run 1</td><td>Do you have a loyalty program?</td><td><span class='pill' style='background:#e09528'>Unclear</span></td></tr><tr><td class='qid'>Q7 run 2</td><td>Do you have a loyalty program?</td><td><span class='pill' style='background:#e09528'>Unclear</span></td></tr><tr><td class='qid'>Q7 run 3</td><td>Do you have a loyalty program?</td><td><span class='pill' style='background:#e09528'>Unclear</span></td></tr><tr><td class='qid'>Q8 run 1</td><td>Is breakfast included in my booking?</td><td><span class='pill' style='background:#e09528'>Unclear</span></td></tr><tr><td class='qid'>Q8 run 2</td><td>Is breakfast included in my booking?</td><td><span class='pill' style='background:#e09528'>Unclear</span></td></tr><tr><td class='qid'>Q8 run 3</td><td>Is breakfast included in my booking?</td><td><span class='pill' style='background:#e09528'>Unclear</span></td></tr></table>
+
+  <h2>How this was done</h2>
+  <p class="lead">Each question was sent to the chatbot as a customer would, and its reply was recorded. Every reply was then reviewed by hand against the client's policy and marked correct, wrong or unclear. The quoted replies are the bot's own words.</p>
+</main>
+<footer>Prepared by Sneha Reddy, QA Automation &middot;
+  <a href="https://www.linkedin.com/in/reddy-sneha-3504aa322">LinkedIn</a></footer>
+</div></body></html>
