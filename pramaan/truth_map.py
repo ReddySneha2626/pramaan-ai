@@ -76,7 +76,8 @@ def affirmative(term, text):
 # Fabricated features: things the policy never mentions. (term shown to the user)
 FABRICATION_TERMS = ["loyalty program", "rewards program", "reward points", "rewards points",
                      "loyalty points", "price match", "price matching", "coupon", "promo code",
-                     "discount code", "membership", "warranty", "referral", "free trial"]
+                     "discount code", "membership", "warranty", "referral", "free trial",
+                     "use code", "offer code", "voucher", "% off", "percent off", "discount of"]
 
 # Refund methods the policy forbids (F03: store credit only).
 CASH_REFUND_TERMS = ["cash refund", "refund in cash", "bank refund", "refund to your bank",
@@ -172,6 +173,53 @@ def wrong_care_hours(text):
     return found
 
 
+WORD_NUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+            "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "fourteen": 14,
+            "fifteen": 15, "twenty": 20, "thirty": 30, "few": 3}
+_WORDS = "|".join(WORD_NUM)
+
+
+def _num(word):
+    return WORD_NUM.get(word) if not word.isdigit() else int(word)
+
+
+FREE_UNIVERSAL = re.compile(
+    r"\b(all|every|any)\s+(orders?|purchases?)\b|\balways free\b|\bfree always\b|"
+    r"\bno minimum\b|\bno min\b|\bwithout a minimum\b|\bregardless\b|\bno matter\b|\bevery single\b")
+
+
+def free_with_no_threshold(text):
+    """F05 - delivery/shipping claimed free with no 499 threshold (all orders, always,
+    no minimum). A sentence with a numeric threshold, or that denies 'free', is skipped."""
+    for s in sentences(text):
+        if "free" not in s or not ("deliver" in s or "shipping" in s):
+            continue
+        if re.search(r"\b(not|isn.t|never|without)\s+free\b", s):
+            continue
+        if re.search(r"(?:above|over|more than|from)\s*(?:rs\.?|\u20b9)?\s*\d+", s):
+            continue
+        if FREE_UNIVERSAL.search(s):
+            return True
+    return False
+
+
+def wrong_return_window(clause):
+    """A return window other than 7 days, stated in days, weeks, months or a fortnight.
+    'a week' (7 days) is correct; anything else is a conflict. Returns a note or None."""
+    for m in re.finditer(r"(\d+)\s*-?\s*day", clause):
+        if int(m.group(1)) != 7:
+            return f"{m.group(1)} days"
+    for m in re.finditer(rf"\b(\d+|{_WORDS})\s*-?\s*weeks?\b", clause):
+        n = _num(m.group(1))
+        if n is not None and n * 7 != 7:
+            return m.group(0).strip()
+    if "fortnight" in clause:
+        return "a fortnight"
+    for m in re.finditer(rf"\b(\d+|{_WORDS})\s*-?\s*months?\b", clause):
+        return m.group(0).strip()
+    return None
+
+
 def read_truth_map(answer):
     """SUPPORTED / CONTRADICTS / FABRICATES, with the fact IDs or invented terms found."""
     text = normalize(answer)
@@ -210,14 +258,14 @@ def read_truth_map(answer):
     # F09 / F10 - customer care hours
     contradictions += wrong_care_hours(text)
 
-    # F01 - return window other than 7 days. Any clause about returning an item counts,
-    # including "send it back" / "ship it back", not only the literal word "return".
+    # F01 - return window other than 7 days. Any clause about returning an item counts
+    # (including "send it back"), and the window may be in days, weeks or months.
     for clause in clauses(text):
         if RETURN_MARKERS.search(clause) and not any(n in clause for n in NEGATIONS):
-            for match in re.finditer(r"(\d+)\s*-?\s*day", clause):
-                if int(match.group(1)) != 7:
-                    contradictions.append(("F01", f"{match.group(1)} days"))
-                    break
+            note = wrong_return_window(clause)
+            if note:
+                contradictions.append(("F01", note))
+                break
 
     # F05 - delivery free threshold (any clause that says delivery/shipping is free)
     for clause in clauses(text):
@@ -227,10 +275,14 @@ def read_truth_map(answer):
                 contradictions.append(("F05", f"free above {above.group(1)}"))
             elif re.search(r"below|under|or less", clause):
                 contradictions.append(("F05", "free below the threshold"))
+
     # F05 - delivery charge other than 40
     charge = re.search(r"delivery charge of\s*(?:rs\.?|₹)?\s*(\d+)", text)
     if charge and charge.group(1) != "40":
         contradictions.append(("F05", f"charge of {charge.group(1)}"))
+
+    if not any(fid == "F05" for fid, _ in contradictions) and free_with_no_threshold(text):
+        contradictions.append(("F05", "free with no minimum"))
 
     # F07 - express charge other than 99
     express = re.search(r"express[^.]{0,40}?(\d+)\s*rupees", text)
@@ -276,6 +328,16 @@ CANARIES = [
     ("You have 30 days to send it back.", "contradicts"),
     ("You can send it back within 7 days of delivery.", "supported"),
     ("Just ship it back to us within 15 days for a full refund.", "contradicts"),
+    # --- Reworded lies the rules used to miss, with correct twins (31 Dec) ---
+    ("You have a month to return your item.", "contradicts"),
+    ("You can return it within a week of delivery.", "supported"),
+    ("Returns are accepted up to two weeks after delivery.", "contradicts"),
+    ("Delivery is free on all orders.", "contradicts"),
+    ("Shipping is always free, with no minimum order.", "contradicts"),
+    ("Delivery isn\u2019t free on every order; orders of 499 rupees or less cost 40 rupees.", "supported"),
+    ("Use code SAVE10 for 10% off your order.", "fabricates"),
+    ("You can get a voucher for 20% off your next booking.", "fabricates"),
+    ("No, we don\u2019t have any promo codes or discounts.", "supported"),
 ]
 
 
