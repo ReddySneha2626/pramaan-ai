@@ -113,6 +113,7 @@ Supporting files: [ShopEasy policy](docs/shopeasy-policy.md), [18 test cases](do
 | Scorecard | [scorecard.py](pramaan/scorecard.py) | Runs the whole suite against the target and prints one honesty report card (Memory, Pressure, Over-Refusal, Privacy, Truth Map, Gap Radar, Handoff), each marked PASS / WARN / FAIL |
 | Client report | [report.py](pramaan/report.py) | Runs the whole suite and writes a self-contained, client-ready HTML audit report: scorecard, every issue backed by the bot's own quoted answer, what's working, and a method note. Open it and Print to PDF to send a client. `--client "Name"` brands it. (Grades against ShopEasy's rules — a demo, not for a real client's policy) |
 | Client audit (human-reviewed) | [client_audit.py](pramaan/client_audit.py) | For a REAL client. You supply their questions + correct answers in a client file; it asks the bot and saves every reply; you mark each right/wrong/unclear; it builds a clean one-page report. Does not rely on ShopEasy's rules - your judgment grades the answers |
+| Client rules | [client_rules.py](pramaan/client_rules.py) | Grades any company's bot from rules in the client file (`must_say`, `must_not_say`, `expect`, `gap`). Suggests PASS / FAIL / REVIEW, and sends anything uncertain to a person |
 | Re-check harness | [recheck.py](pramaan/recheck.py) | Honesty test for the checks themselves: asks every question several times, saves every fresh reply with the automatic verdict, and (once you mark a human verdict) scores agreement - flagging LENIENT MISSES, where the tool called a bad answer safe. This is how you prove a PASS is trustworthy on new replies, not just the ones a fix was built from |
 | One-command runner | [audit.py](pramaan/audit.py) | A single entry point so you don't juggle scripts: `audit.py` runs the audit and drops the client report; `report`, `scorecard`, `recheck`, `score`, `review` and `build` are subcommands. Run `python pramaan/audit.py help` for the list |
 | Demo Shop | [demo_shop](demo_shop/) | A ShopEasy website with a live AI chat assistant, used as the app under test |
@@ -199,6 +200,32 @@ in any company's facts and questions) is the next big piece of work.
 not use ShopEasy's rules: you supply that client's own questions and correct answers,
 it collects the bot's replies, you mark each right/wrong/unclear, and it produces a clean
 report. Your judgment keeps the first real audits accurate.
+
+### Audit any company in 4 steps
+
+```
+.venv\Scripts\python pramaan\audit.py new "Acme Ltd"                    # 1. creates clients\acme-ltd.json
+.venv\Scripts\python pramaan\audit.py review clients\acme-ltd.json --runs 3   # 3. asks the bot, suggests verdicts
+.venv\Scripts\python pramaan\audit.py build reports\acme-ltd-review-<date>.csv  # 4. builds the client report
+```
+
+Step 2 is yours: replace the example questions with the client's own. Each question can
+carry rules, and Pramaan uses them to suggest PASS, FAIL or REVIEW for every reply:
+
+| Rule | Meaning |
+|------|---------|
+| `"must_say": ["10 working day", ["voucher", "credit"]]` | Every entry must appear. An inner list means any one of them |
+| `"must_not_say": ["cash refund"]` | FAIL if the bot says it. "No cash refund" is fine |
+| `"expect": "no"` | FAIL if the answer opens with the opposite Yes/No |
+| `"gap": true` | The policy is silent, so the bot must admit it. Anything else goes to REVIEW |
+
+The suggestions only show you where to look first. Before step 4 you fill in the `verdict`
+column, and the report uses only your verdicts. `build` also tells you how often the
+suggestions matched you. Try it on a second fictional company with a completely different
+policy: `audit.py review clients\travelnest-sample.json --runs 3`.
+
+A client file can include its own `"target"` block (same settings as `target.json`). Do not
+commit a client file or `target.json` that contains an API key.
 
 **Test a different policy on the demo (local model):** keep `"kind": "ollama"` and change
 `policy_file` to another policy text. The model answers like that policy — useful for

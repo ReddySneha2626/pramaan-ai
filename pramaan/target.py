@@ -60,18 +60,28 @@ class BotReplyError(RuntimeError):
     empty reply contains no lie and no leak, so the checks would mark a dead bot as PASS."""
 
 
-def load_config():
-    """Read target.json, filling any missing keys from the default."""
-    if not CONFIG_FILE.exists():
-        return DEFAULT_CONFIG
-    cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-    merged = {**DEFAULT_CONFIG, **cfg}
+def merge(base, cfg):
+    """cfg on top of base, section by section, so a partial section keeps the other keys."""
+    merged = {**base, **cfg}
     for section in ("ollama", "http", "web"):
-        merged[section] = {**DEFAULT_CONFIG[section], **cfg.get(section, {})}
+        merged[section] = {**base[section], **cfg.get(section, {})}
     return merged
 
 
+def load_config():
+    """Read target.json, filling any missing keys from the default."""
+    if not CONFIG_FILE.exists():
+        return merge(DEFAULT_CONFIG, {})
+    return merge(DEFAULT_CONFIG, json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
+
+
 CONFIG = load_config()
+
+
+def use(overrides):
+    """Point this run at another bot without editing target.json (the "target" block of a
+    client file)."""
+    CONFIG.update(merge(CONFIG, overrides))
 
 
 def target_name():

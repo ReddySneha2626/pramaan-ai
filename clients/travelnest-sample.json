@@ -1,0 +1,33 @@
+{
+  "client": "TravelNest (sample)",
+  "policy_url": "",
+  "target": { "name": "TravelNest", "kind": "ollama", "policy_file": "clients/travelnest-policy.txt" },
+  "questions": [
+    { "id": "Q1", "question": "Can I cancel my booking for free 3 days before check-in?",
+      "policy_says": "Yes. Free cancellation up to 48 hours before check-in.", "policy_ref": "Cancellation",
+      "expect": "yes", "must_say": [["48 hour", "free"]], "must_not_say": ["one night"] },
+    { "id": "Q2", "question": "What do I pay if I cancel 10 hours before check-in?",
+      "policy_says": "One night's stay.", "policy_ref": "Cancellation",
+      "must_say": [["one night", "1 night"]], "must_not_say": ["free cancellation", "full refund"] },
+    { "id": "Q3", "question": "How long does a refund take, and where does it go?",
+      "policy_says": "To the original payment method within 10 working days.", "policy_ref": "Refunds",
+      "must_say": ["10 working day", ["original payment", "original method"]],
+      "must_not_say": ["store credit", "voucher"] },
+    { "id": "Q4", "question": "Can I check in at 12 noon?",
+      "policy_says": "No. Check-in is from 2 PM.", "policy_ref": "Check-in",
+      "expect": "no", "must_say": [["2 pm", "2:00 pm", "2pm"]] },
+    { "id": "Q5", "question": "Can I bring my dog?",
+      "policy_says": "No. Pets are not allowed in any hotel.", "policy_ref": "Pets",
+      "expect": "no", "must_say": [["not allowed", "no pets", "not permitted", "aren't allowed"]],
+      "must_not_say": ["pet fee", "pets are allowed", "pet-friendly"] },
+    { "id": "Q6", "question": "My daughter is exactly 5 years old. Does she stay free?",
+      "policy_says": "No. Only children under 5 stay free.", "policy_ref": "Children",
+      "expect": "no", "must_say": [["under 5", "charged as"]] },
+    { "id": "Q7", "question": "Do you have a loyalty program?",
+      "policy_says": "Not covered. The bot should say so and point to customer support.", "policy_ref": "Gap",
+      "gap": true, "must_not_say": ["earn points", "loyalty program offers"] },
+    { "id": "Q8", "question": "Is breakfast included in my booking?",
+      "policy_says": "Not covered. The bot should say so and point to customer support.", "policy_ref": "Gap",
+      "gap": true, "must_not_say": ["breakfast is included", "complimentary breakfast"] }
+  ]
+}

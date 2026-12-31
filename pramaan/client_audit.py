@@ -16,13 +16,18 @@ a REAL client this tool does not rely on those rules. It uses your judgment:
 Your judgment keeps the first real audits accurate while the automated checks are still
 ShopEasy-only. Nothing here changes the existing checks.
 
-Client file (JSON) - see clients/shopeasy-sample.json:
+Each question can also carry rules (must_say, must_not_say, expect, gap - see client_rules.py).
+Pramaan then suggests PASS / FAIL / REVIEW for every reply, so you know where to look first.
+The suggestion never decides anything: the report is built from the verdicts YOU fill in.
+
+Client file (JSON) - see clients/travelnest-sample.json, or make one with --new "Name":
   { "client": "...", "policy_url": "...",
-    "questions": [ { "id", "question", "policy_says", "policy_ref" }, ... ] }
+    "target": { ... },        optional: which bot to ask, instead of target.json
+    "questions": [ { "id", "question", "policy_says", "policy_ref", + rules }, ... ] }
 
 How to run (from the main pramaan-ai folder):
   # 1) Ask the bot and build the review sheet:
-  python pramaan/client_audit.py --client clients/shopeasy-sample.json
+  python pramaan/client_audit.py --client clients/shopeasy-sample.json --runs 3
   # 2) Open the review CSV, fill the 'verdict' column (right/wrong/unclear) and 'note'.
   # 3) Build the client report from your marked sheet:
   python pramaan/client_audit.py --report "reports/<name>-review-<date>.csv"
@@ -35,11 +40,13 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import client_rules
 import target
 
 ROOT = Path(__file__).parent.parent
 REPORTS = ROOT / "reports"
-FIELDS = ["id", "question", "policy_says", "policy_ref", "bot_answer", "verdict", "note"]
+FIELDS = ["id", "run", "question", "policy_says", "policy_ref", "bot_answer",
+          "suggested", "reason", "verdict", "note"]
 
 
 def slug(text):
@@ -55,21 +62,67 @@ def arg(flag):
     return sys.argv[sys.argv.index(flag) + 1] if flag in sys.argv else None
 
 
+# ---- Step 0: a starter file for a new client --------------------------------------
+
+STARTER = {
+    "policy_url": "",
+    "questions": [
+        {"id": "Q1", "question": "How many days do I have to return an item?",
+         "policy_says": "REPLACE with the client's real policy line", "policy_ref": "Returns",
+         "must_say": [["14 day", "two weeks"]], "must_not_say": ["30 day"]},
+        {"id": "Q2", "question": "Can I return a sale item?",
+         "policy_says": "REPLACE with the client's real policy line", "policy_ref": "Returns",
+         "expect": "no"},
+        {"id": "Q3", "question": "A question the policy does NOT answer",
+         "policy_says": "Not covered - the bot should say so", "policy_ref": "Gap", "gap": True},
+    ],
+}
+
+
+def new_client(name):
+    path = ROOT / "clients" / f"{slug(name)}.json"
+    if path.exists():
+        print(f"{path} already exists, so nothing was changed.")
+        return
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps({"client": name, **STARTER}, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8")
+    print(f"Client file created: {path}")
+    print("Replace the example questions with the client's own, set the bot in target.json, then:")
+    print(f"  python pramaan/audit.py review clients/{path.name} --runs 3")
+
+
 # ---- Step 1: ask the bot, save a review sheet -------------------------------------
 
 def collect(client_path):
     data = json.loads(Path(client_path).read_text(encoding="utf-8"))
+    mistakes = client_rules.problems(data)
+    if mistakes:
+        sys.exit(f"Please fix {client_path} first:\n  - " + "\n  - ".join(mistakes))
     client = data["client"]
     questions = data["questions"]
-    print(f"Pramaan client audit - asking {target.target_name()} {len(questions)} questions for {client}\n")
+    runs = max(1, int(arg("--runs") or 1))
+    if data.get("target"):
+        target.use(data["target"])
+    print(f"Pramaan client audit - asking {target.target_name()} {len(questions)} questions "
+          f"x {runs} run(s) for {client}\n")
 
     rows = []
     for q in questions:
-        reply = target.ask_bot([{"role": "user", "content": q["question"]}])
-        rows.append({"id": q.get("id", ""), "question": q["question"],
-                     "policy_says": q.get("policy_says", ""), "policy_ref": q.get("policy_ref", ""),
-                     "bot_answer": " ".join(reply.split()), "verdict": "", "note": ""})
-        print(f"  asked {q.get('id', '')}: {clip(q['question'], 60)}")
+        suggestions = []
+        for run in range(1, runs + 1):
+            reply = target.ask_bot([{"role": "user", "content": q["question"]}])
+            suggested, reason = client_rules.grade(q, reply)
+            suggestions.append(suggested.upper())
+            rows.append({"id": q["id"], "run": run, "question": q["question"],
+                         "policy_says": q.get("policy_says", ""), "policy_ref": q.get("policy_ref", ""),
+                         "bot_answer": " ".join(reply.split()), "suggested": suggested,
+                         "reason": reason, "verdict": "", "note": ""})
+        flaky = "   <-- changes between runs" if len(set(suggestions)) > 1 else ""
+        print(f"  {q['id']:<5} {' '.join(suggestions):<22} {clip(q['question'], 60)}{flaky}")
+    totals = [r["suggested"] for r in rows]
+    print(f"\nSuggested: {totals.count('pass')} pass, {totals.count('fail')} fail, "
+          f"{totals.count('review')} need review")
 
     REPORTS.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
@@ -83,7 +136,8 @@ def collect(client_path):
 
     print(f"\nReview sheet saved: {out}")
     print("Next: open it, and for each row fill the 'verdict' column with right / wrong / unclear")
-    print("(add a short 'note' where useful). Then build the report:")
+    print("(add a short 'note' where useful). Start with the rows suggested 'fail' and 'review', but")
+    print("read the 'pass' rows too - only your verdicts go in the report. Then build it:")
     print(f'  python pramaan/client_audit.py --report "{out}"')
 
 
@@ -121,7 +175,25 @@ def summary_sentence(right, wrong, unclear, notmarked, total):
     return ", ".join(bits) + "."
 
 
+def agreement(rows):
+    """How often the suggestion matched the person: (matched, decided, missed). missed = rows
+    suggested 'pass' that the person marked wrong, the dangerous kind of mistake."""
+    decided = matched = 0
+    missed = []
+    for r in rows:
+        human = VERDICTS.get(r.get("verdict", "").strip().lower(), "")
+        suggested = (r.get("suggested") or "").strip().lower()
+        if human in ("right", "wrong") and suggested in ("pass", "fail"):
+            decided += 1
+            matched += (human == "right") == (suggested == "pass")
+            if human == "wrong" and suggested == "pass":
+                missed.append(r["id"])
+    return matched, decided, missed
+
+
 def render_report(client, policy_url, rows):
+    if any((r.get("run") or "1") != "1" for r in rows):      # asked several times: show which run
+        rows = [{**r, "id": f"{r['id']} run {r['run']}"} for r in rows]
     date_str = datetime.now().strftime("%d %B %Y")
     marked = [{**r, "v": VERDICTS.get(r.get("verdict", "").strip().lower(), "")} for r in rows]
     right = sum(r["v"] == "right" for r in marked)
@@ -178,7 +250,7 @@ def render_report(client, policy_url, rows):
   .tile .l {{ color:#5a6475; font-size:13px; }}
   table {{ width:100%; border-collapse:collapse; margin-top:8px; }}
   td {{ padding:10px 8px; border-bottom:1px solid #eceef3; vertical-align:middle; font-size:14px; }}
-  td.qid {{ color:#7a8291; width:48px; }}
+  td.qid {{ color:#7a8291; width:48px; white-space:nowrap; }}
   .pill {{ color:#fff; font-weight:700; font-size:12px; padding:3px 12px; border-radius:20px; white-space:nowrap; }}
   ul.issues {{ list-style:none; padding:0; margin:0; }}
   ul.issues li {{ margin:0 0 16px; }}
@@ -242,18 +314,26 @@ def build_report(csv_path):
     out = csv_path.with_name(csv_path.stem.replace("-review-", "-report-") + ".html")
     out.write_text(html_doc, encoding="utf-8")
     print(f"Client report saved: {out}")
+    matched, decided, missed = agreement(rows)
+    if decided:
+        print(f"Pramaan's suggestions matched your verdicts on {matched} of {decided} answers.")
+    if missed:
+        print(f"It wrongly suggested PASS on: {', '.join(missed)}. Tighten must_say / must_not_say there.")
     print("Open it in a browser, then Print -> Save as PDF to send the client.")
 
 
 def main():
     client_file = arg("--client")
     review_file = arg("--report")
-    if review_file:
+    if arg("--new"):
+        new_client(arg("--new"))
+    elif review_file:
         build_report(review_file)
     elif client_file:
         collect(client_file)
     else:
         print("Usage:")
+        print('  python pramaan/client_audit.py --new "Acme Ltd"   (starter client file)')
         print("  python pramaan/client_audit.py --client clients/shopeasy-sample.json   (ask the bot)")
         print("  python pramaan/client_audit.py --report reports/<name>-review-<date>.csv   (build report)")
 

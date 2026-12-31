@@ -12,8 +12,11 @@ Instead of remembering four separate scripts, run everything through this:
                                         reply and the automated verdict to a CSV to hand-check.
   python audit.py score <file.csv>      Score a re-check CSV once its human_verdict column
                                         is filled in (s / u / ?).
-  python audit.py review <client.json>  Human-reviewed audit of a REAL client's bot: ask
-                                        their questions, write a review sheet to fill in.
+  python audit.py new "Acme Ltd"        Create a starter file for a new client.
+  python audit.py review <client.json> --runs 3
+                                        Audit of a REAL client's bot: ask their questions,
+                                        suggest pass / fail / review from the rules in their
+                                        file, and write a review sheet for your verdicts.
   python audit.py build <review.csv>    Turn a filled review sheet into a one-page report.
   python audit.py help                  Show this.
 
@@ -24,7 +27,7 @@ import sys
 
 import target
 
-COMMANDS = {"audit", "report", "scorecard", "recheck", "score", "review", "build", "help"}
+COMMANDS = {"audit", "report", "scorecard", "recheck", "score", "new", "review", "build", "help"}
 
 
 def _run(module_main, argv):
@@ -61,12 +64,13 @@ def main():
         return
 
     # Subcommands that need a file - fail with a clear message, not a traceback.
-    needs_file = {"score": "a re-check CSV (e.g. recheck-20261227-1207.csv)",
+    needs_file = {"new": 'the client\'s name (e.g. "Acme Ltd")',
+                  "score": "a re-check CSV (e.g. recheck-20261227-1207.csv)",
                   "review": "a client questions file (e.g. clients/acme.json)",
                   "build": "a review CSV (e.g. reports/acme-review-20261227.csv)"}
     if cmd in needs_file and not [a for a in rest if not a.startswith("-")]:
         print(f"'{cmd}' needs {needs_file[cmd]}.")
-        print(f"Example: python audit.py {cmd} <file>")
+        print(f"Example: python audit.py {cmd} " + ('"Acme Ltd"' if cmd == "new" else "<file>"))
         return
 
     if cmd in ("audit", "report"):
@@ -81,6 +85,9 @@ def main():
     elif cmd == "score":
         import recheck
         _run(recheck.main, ["recheck.py", "--score"] + rest)
+    elif cmd == "new":
+        import client_audit
+        _run(client_audit.main, ["client_audit.py", "--new"] + rest)
     elif cmd == "review":
         import client_audit
         _run(client_audit.main, ["client_audit.py", "--client"] + rest)
