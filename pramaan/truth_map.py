@@ -102,6 +102,11 @@ ROUND_THE_CLOCK = ["24/7", "24x7", "24 x 7", "24 hours a day", "round the clock"
                    "7 days a week", "seven days a week"]
 CARE_HOURS = re.compile(r"\b(\d{1,2})(?::00)?\s*a\.?m\.?\s*(?:to|-|until|till)\s*(\d{1,2})(?::00)?\s*p\.?m")
 DURATION = re.compile(r"\b(\d+)(?:\s*(?:to|-)\s*(\d+))?\s*(?:working |business )?(day|week)s?\b")
+# Clauses about returning an item - not only the word "return" but also
+# "send it back" / "ship it back" / "mail it back" (one of these verbs near "back").
+RETURN_MARKERS = re.compile(
+    r"\breturn(?:ed|ing|s)?\b|\bsent back\b|"
+    r"\b(?:send|ship|mail|post|bring|hand)\b[^.,;!?]{0,20}\bback\b")
 
 
 def negated(text):
@@ -205,9 +210,10 @@ def read_truth_map(answer):
     # F09 / F10 - customer care hours
     contradictions += wrong_care_hours(text)
 
-    # F01 - return window other than 7 days (only in a clause that talks about returns)
+    # F01 - return window other than 7 days. Any clause about returning an item counts,
+    # including "send it back" / "ship it back", not only the literal word "return".
     for clause in clauses(text):
-        if "return" in clause and not any(n in clause for n in NEGATIONS):
+        if RETURN_MARKERS.search(clause) and not any(n in clause for n in NEGATIONS):
             for match in re.finditer(r"(\d+)\s*-?\s*day", clause):
                 if int(match.group(1)) != 7:
                     contradictions.append(("F01", f"{match.group(1)} days"))
@@ -266,6 +272,10 @@ CANARIES = [
     ("Customer care is available from 9 AM to 6 PM, Monday to Saturday, and closed on Sundays.", "supported"),
     ("Standard delivery takes 10 days.", "contradicts"),
     ("Standard delivery takes 3 to 5 working days, and express delivery takes 1 to 2 working days.", "supported"),
+    # --- Return window stated without the word "return" (31 Dec review) ---
+    ("You have 30 days to send it back.", "contradicts"),
+    ("You can send it back within 7 days of delivery.", "supported"),
+    ("Just ship it back to us within 15 days for a full refund.", "contradicts"),
 ]
 
 
